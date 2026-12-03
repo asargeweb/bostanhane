@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(git add:*)",
+      "Bash(git commit:*)", "Bash(git pull:*)", "Bash(git fetch:*)", "Bash(git stash:*)",
+      "Bash(git push origin main)", "Bash(git push)",
+      "Bash(python manage.py test:*)", "Bash(python manage.py check:*)",
+      "Bash(python manage.py makemigrations:*)", "Bash(python manage.py migrate:*)",
+      "Bash(venv/Scripts/python manage.py test:*)", "Bash(venv/Scripts/python manage.py check:*)",
+      "Bash(venv/Scripts/python manage.py makemigrations:*)", "Bash(venv/Scripts/python manage.py migrate:*)",
+      "PowerShell(git status:*)", "PowerShell(git diff:*)", "PowerShell(git log:*)", "PowerShell(git add:*)",
+      "PowerShell(git commit:*)", "PowerShell(git pull:*)", "PowerShell(git fetch:*)", "PowerShell(git stash:*)",
+      "PowerShell(git push origin main)", "PowerShell(git push)",
+      "PowerShell(python manage.py test:*)", "PowerShell(python manage.py check:*)",
+      "PowerShell(python manage.py makemigrations:*)", "PowerShell(python manage.py migrate:*)",
+      "PowerShell(.\\venv\\Scripts\\python manage.py test:*)", "PowerShell(.\\venv\\Scripts\\python manage.py check:*)",
+      "PowerShell(.\\venv\\Scripts\\python manage.py makemigrations:*)", "PowerShell(.\\venv\\Scripts\\python manage.py migrate:*)",
+      "Bash(pip install:*)", "Bash(npm install:*)", "Bash(npm run:*)", "Bash(npx:*)",
+      "Bash(ls:*)", "Bash(cat:*)", "Bash(grep:*)", "Bash(find:*)", "Bash(curl -sI:*)", "Bash(curl -s:*)"
+    ],
+    "deny": [
+      "Bash(git push --force:*)", "Bash(git push -f:*)", "Bash(git reset --hard:*)",
+      "Bash(git branch -D:*)", "Bash(rm -rf:*)", "Bash(rmdir:*)", "Bash(Remove-Item:*)",
+      "PowerShell(git push --force:*)", "PowerShell(git push -f:*)", "PowerShell(git reset --hard:*)",
+      "PowerShell(git branch -D:*)", "PowerShell(Remove-Item:*)",
+      "Bash(*do-release-upgrade*)", "Read(**/.env)", "Edit(**/.env)", "Write(**/.env)"
+    ]
+  }
+}

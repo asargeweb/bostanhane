@@ -1,3 +1,5 @@
+> Ortak çalışma kuralı: C:\ASARGE\ofis\CALISMA-KURALLARI.md (03.12, Ersin onaylı) — "her şeyi sor" kuralının yerine geçer; yeni özellik eklememe kuralı sürer.
+
 # Bostanhane — Proje Bağlamı
 
 Bu dosya, bu klasörde çalışan Claude Code içindir. Projenin ne olduğunu, hangi kararların
