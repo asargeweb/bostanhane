@@ -11,6 +11,12 @@ Her adımın altında **"Görmen gereken"** var. Gördüğün şey farklıysa bi
 ekranın görüntüsünü al (Windows + Shift + S) ve Claude Code'a hangi adımda olduğunu yazıp
 "son ekran" de.
 
+> **2 Aralık notu — bildirimler artık bağlı.** Bu liste bildirim katmanı yazılmadan önce
+> hazırlanmıştı. Artık akışın altı yerinde müşteriye mesaj gidiyor. Deneme modunda mesaj
+> hiçbir yere **gönderilmiyor**, ama defterde "gönderildi" diye yazılıyor ve metni
+> görünüyor — yani provada mesajların ne yazdığını okuyabilirsin. **11. adım** bunun için
+> eklendi; akış sırasında beklenen mesajlar ilgili adımların altında duruyor.
+
 ---
 
 ## Hazırlık — iki pencere
@@ -89,6 +95,8 @@ Satırlarda `32,90 ₺ / kg · ✓ satışta` gibi yazılar.
 **Görmen gereken:** *"Deneme siparişiniz alındı: BH-2026-00000X. Kartınızda 571,75 ₺ bloke edildi (deneme —
 gerçek para hareketi yok)…"* ve sipariş sayfası. **Sipariş numarasını not al.**
 
+**Gidecek bildirim:** `[DENEME] BH-2026-00000X alındı. Kartınızda 571,75 ₺ bloke edildi. Bostanhane`
+
 ---
 
 ## 4. Günü kes
@@ -102,6 +110,8 @@ Provada beklememek için erken keseceksin.
 3. **Erken kes (yönetici)** → onay penceresinde **Tamam**.
 
 **Görmen gereken:** *"Gün kesildi: 1 sipariş toplamaya açıldı."* Siparişin yanında **Kesildi** etiketi.
+
+**Gidecek bildirim:** `[DENEME] Siparişiniz kesinleşti. {tarih} Müftü teslimatı. Bostanhane`
 
 ---
 
@@ -129,6 +139,9 @@ Maydanoz 1 demet yazacak.
 - Tartılan satırlar yeşil, maydanoz kırmızı ("Bulunamadı — müşteriden çekilmeyecek").
 - Hazırdan sonra iki mesaj: *"… hazır. Kesin tutar: 547,05 ₺"* ve *"Karttan 547,05 ₺ çekildi."*
 
+**Gidecek bildirim:** `[DENEME] Maydanoz bulunamadı, 15,00 ₺ düşüldü. Bostanhane`
+— bulunamayan üç ürün olsaydı da **tek** mesaj giderdi, kalem kalem değil.
+
 ---
 
 ## 7. Kurye teslimatı
@@ -144,6 +157,9 @@ Maydanoz 1 demet yazacak.
 4. **✓ Teslim ettim**.
 
 **Görmen gereken:** *"… — teslim edildi."*
+
+**Gidecek iki bildirim:** yola çıkışta `[DENEME] BH-2026-00000X yola çıktı. Bostanhane`,
+teslimde `[DENEME] BH-2026-00000X teslim edildi. Çekilen: 547,05 ₺. Bostanhane`
 
 ---
 
@@ -186,6 +202,8 @@ yazması **normal** (fotoğraf deposu henüz kurulmadı).
 
 **Görmen gereken:** *"Mağazanın kararı: Ezik domatesler için 10 TL iade ettik. 10,00 ₺ kartınıza iade edildi."*
 
+**Gidecek bildirim:** `[DENEME] Bildiriminiz için 10,00 ₺ kartınıza iade edildi. Bostanhane`
+
 ---
 
 ## 10. Ödeme defteri
@@ -201,6 +219,42 @@ yazması **normal** (fotoğraf deposu henüz kurulmadı).
 | İade | 10,00 ₺ |
 
 "Bloke çözüldü" satırı **yok** — bu doğru; çekimde kalan 24,70 ₺'yi banka kendiliğinden serbest bırakır.
+
+---
+
+## 11. Bildirim defteri
+**Pencere:** normal (yönetici)
+
+Bütün akış boyunca müşteriye mesaj gitti — deneme modunda hiçbir yere gönderilmedi ama
+defterde duruyor. Pilotta müşterinin tek bilgi kaynağı bu mesajlar olacak, o yüzden
+metinleri bir kez kendi gözünle okumak önemli.
+
+1. `www.bostanhane.com/yonetim/` → **BİLDİRİMLER → Bildirimler**.
+2. Arama kutusuna sipariş numaranı yaz.
+
+**Görmen gereken — altı satır, hepsi "Gönderildi":**
+
+| Tür | Ne zaman gitti |
+|---|---|
+| Sipariş alındı | sipariş verilince |
+| Gün kesildi | günü kestiğinde |
+| Ürün bulunamadı | maydanoz bulunamadı denince |
+| Yola çıktı | kurye yola çıkınca |
+| Teslim edildi | teslim edilince |
+| Talep kararı | iadeye karar verince |
+
+**Parça sütununa bak.** Her satırda `1` yazmalı. `2 parça` yazan bir satır, o mesajın iki
+SMS ücreti demek — Türkçe karakterli SMS'te sınır 70 karakter ve metin uzadıkça fatura
+sessizce ikiye katlanıyor. Bir satıra tıklayınca "ölçüm" satırı kaç karakter, hangi
+alfabe, kaç parça olduğunu yazıyor.
+
+`[DENEME]` öneki 9 karakter yer kapladığı için bazı satırlar provada **2 parça**
+görünebilir; bu normal, gerçek satışta önek hiç eklenmiyor.
+
+**Kesim hatırlatması bu provada görünmez.** O mesaj kesim saatine iki saat kalınca
+gidiyor; sen günü elle erken kestiğin için o pencere hiç açılmadı. Pilotta ciroya en çok
+dokunacak mesaj o olacak ("18.00'de kapanıyor, eklemek istediğiniz var mı?") — gerçek bir
+gün beklediğinde göreceksin.
 
 ---
 

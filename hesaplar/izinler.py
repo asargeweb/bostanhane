@@ -53,7 +53,13 @@ MAGAZA_YONETICISI = {
     # Bildirim defteri de yalnızca okunur: gönderilmiş mesaj geriye değiştirilmez.
     # Yönetici buraya "mesaj gitti mi, kaç parça yazıldı" diye bakar.
     "bildirim.bildirim": SADECE_GOR,
-    "hesaplar.kullanici": GOR_EKLE_DEGISTIR,  # personel ve üye ekler, silmez
+    # Panelde iki sekme var: Personel ve Üyeler. İkisi de aynı tabloya bakan
+    # vekil model, ama Django yetkiyi model başına veriyor — üçünü de yazmak
+    # gerekiyor. `kullanici` satırı menüde görünmüyor; Adres ve İlgi kaydı
+    # ekranlarındaki "üye" arama kutusu onun görme yetkisini istiyor.
+    "hesaplar.kullanici": GOR_EKLE_DEGISTIR,
+    "hesaplar.personel": GOR_EKLE_DEGISTIR,   # personel ekler, silmez
+    "hesaplar.uye": GOR_EKLE_DEGISTIR,
     "hesaplar.adres": TUMU,
 }
 

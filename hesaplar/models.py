@@ -415,3 +415,59 @@ class Adres(ZamanDamgali):
             if self.varsayilan:
                 Adres.objects.filter(uye=self.uye_id, varsayilan=True) \
                              .exclude(pk=self.pk).update(varsayilan=False)
+
+
+# ==========================================================================
+# Panelde iki sekme: Personel ve Üyeler
+# ==========================================================================
+# Tek bir "Kullanıcılar" listesi işe yaramıyordu: 2.000 üyenin arasında dört
+# personeli aramak, ya da kurye eklemek için üye listesini karıştırmak. İki
+# iş tamamen ayrı — personel listesi "kim hangi mağazada, rolü ne" sorusunu
+# cevaplıyor, üye listesi "kaç sipariş verdi, nerede oturuyor" sorusunu.
+#
+# **Vekil model** (proxy) kullanıyoruz: yeni tablo açılmıyor, aynı
+# `hesaplar_kullanici` tablosu iki ayrı panel sekmesi olarak görünüyor.
+# Veritabanında hiçbir şey kopyalanmıyor, göç dosyası da tabloya dokunmuyor.
+#
+# Süzme işi panelde (`admin.py` → `get_queryset`): Personel sekmesi üye
+# olmayanları, Üyeler sekmesi yalnızca üyeleri gösteriyor.
+class PersonelYoneticisi(KullaniciYoneticisi):
+    """`Personel.objects` üyeleri hiç getirmiyor."""
+
+    def get_queryset(self):
+        return super().get_queryset().exclude(rol=Rol.UYE)
+
+
+class UyeYoneticisi(KullaniciYoneticisi):
+    """`Uye.objects` yalnızca müşterileri getiriyor."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(rol=Rol.UYE)
+
+
+class Personel(Kullanici):
+    """Mağaza çalışanları: yönetici, paketleme, kurye, süper admin."""
+
+    # Süzme hem burada hem panelde: panelde olması listeyi doğru gösteriyor,
+    # burada olması `Personel.objects.count()` yazan birinin yanlış sayı
+    # almasını engelliyor. İlişkiler `Kullanici`'ye bağlı olduğu için bu
+    # süzgeç hiçbir bağlantıyı etkilemiyor.
+    objects = PersonelYoneticisi()
+
+    class Meta:
+        proxy = True
+        verbose_name = "personel"
+        verbose_name_plural = "Personel"
+        ordering = ["ad_soyad"]
+
+
+class Uye(Kullanici):
+    """Müşteriler. Panelde kendi sekmesinde, sipariş sayısıyla birlikte."""
+
+    objects = UyeYoneticisi()
+
+    class Meta:
+        proxy = True
+        verbose_name = "üye"
+        verbose_name_plural = "Üyeler"
+        ordering = ["ad_soyad"]

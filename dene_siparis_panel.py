@@ -3,6 +3,7 @@ import os, django
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "bostanhane.settings")
 django.setup()
 
+from datetime import timedelta
 from decimal import Decimal
 from django.test.utils import setup_test_environment
 from django.test import Client
@@ -30,6 +31,16 @@ takvim = (TeslimTakvimi.objects
           .filter(hizmet_mahallesi__magaza=magaza, durum=TeslimTakvimi.Durum.ACIK,
                   kesim_zamani__gt=timezone.now())   # yerelde kesim servisi yok; geçmiş açık gün kalabiliyor
           .order_by("tarih").first())
+if takvim is None:
+    # Süzgeç hiç gün bulamazsa `takvim` None kalıyor ve betik bu kez "Teslim günü
+    # seçilmedi" diye çöküyor — kesimi ileride olan açık gün hiç yoksa olan bu.
+    # (Bütün günlerin kesimini geçmişe alıp denedim, oluyor.) Son günün kesimini
+    # ileriye alıyoruz; betik her veritabanında çalışsın.
+    takvim = (TeslimTakvimi.objects.filter(hizmet_mahallesi__magaza=magaza)
+              .order_by("-tarih").first())
+    takvim.durum = TeslimTakvimi.Durum.ACIK
+    takvim.kesim_zamani = timezone.now() + timedelta(hours=6)
+    takvim.save(update_fields=["durum", "kesim_zamani", "guncellendi"])
 
 # ---- hesaplar -------------------------------------------------------------
 SIFRE = "DenemeSifre!2026"

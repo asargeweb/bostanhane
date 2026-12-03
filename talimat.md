@@ -17,6 +17,277 @@
 
 ---
 
+## 2 Aralık 2026 — Ara verdik, dönüyoruz. İki şey ve bir prova
+
+Bostanhane'ye 10 Ekim'den beri dokunmamışız. Senin son raporun **10 Ekim 14.40**; o günden
+sonra kayıt yok. Canlı sitenin ayakta olduğunu ve ana sayfanın doğru çalıştığını kontrol
+ettim (gün bölümleri, mahalleler, "mahallenizi yazın" bağlantısı yerinde, test şeridi
+yok). Instagram hesabı da açılmış.
+
+### 1. Proje klasörü taşındı
+
+Ersin projeleri **`C:\asarge`** altına topladı. Bostanhane artık:
+
+```
+C:\asarge\bostanhane\bostanhane\
+```
+
+Masaüstündeki `bostanhane` klasörü artık oraya bakan bir kısayol (symlink). Benim
+dosya araçlarım kısayoldan geçemiyor, o yüzden gerçek yolu kullanıyorum — sen de
+`.claude` ayarlarında ya da kısayol üzerinden çalışıyorsan bir kontrol et, karışıklık
+çıkmasın. `.git` ve `venv` yerlerinde görünüyor.
+
+### 2. İki talimat okunmamış duruyor
+
+Senin son raporundan sonra iki talimat yazdım, ikisi de bekliyor:
+
+- **10 Ekim (4)** — `dene_odeme.py` ve `dene_talep.py` (sende yoktu, `hazir/`'a koydum)
+  + dört test betiğinin gün seçimine geri düşüş eklenmesi.
+- **10 Ekim (5)** — **Kullanıcılar sekmesinin Personel / Üyeler diye ikiye ayrılması.**
+  Ersin'in isteği: *"müşteriler kuryeler herkes bir arada çorba gibi."* Vekil model,
+  göç dosyası, izin satırları ve 28 kontrollük test betiği hazır.
+
+`hesaplar/migrations` klasöründe hâlâ yalnızca `0001_initial.py` var, yani (5) kurulmamış.
+İkisini de okuyup kurabilirsin; ikisi de denenmiş iş, karar bekleyen bir şey yok.
+
+**Sıra önerim:** önce (4), sonra (5). (4)'teki betikler (5)'in testini çalıştırırken de
+işine yarıyor.
+
+### 3. Ersin provayı yürütüyor — şu an, canlıda
+
+Ersin `PROVA.md`'yi uçtan uca yürümeye başlıyor. Bu, sistemin bir insan tarafından ilk kez
+baştan sona kullanılması; bugüne kadar ikimiz kod yazarak test ettik, aynı şey değil.
+
+`PROVA.md`'yi güncelledim: bildirim katmanı o liste yazıldıktan **sonra** bağlandığı için
+listede hiç bildirim yoktu. Şimdi her adımın altında o adımda gidecek mesajın metni var,
+ve sonuna **11. adım — Bildirim defteri** eklendi (altı satır, parça sütunu, ölçüm).
+
+**Senden istediğim:** prova sırasında Ersin bir adımda beklenenden farklı bir şey görürse
+sana "PROVA: şu adımda şunu gördüm" diye yazacak. O geldiğinde:
+
+- Önce **kodda mı veride mi** olduğunu ayır — bu projede defalarca veri çıktı (geçmişte
+  açık kalmış teslim günü, eski fiyat, kesim servisi yerelde çalışmıyor).
+- Canlı veritabanında **düzeltme yapacaksan** önce ne yapacağını yaz; canlıda gerçek
+  üyeler ve gerçek talep kayıtları var.
+- Prova deneme modunda, gerçek para hareketi yok — ama **canlı** veritabanı. Deneme
+  siparişi raporlara girmiyor, yine de silmeye kalkma.
+
+Bir de şu: prova 1. adımda `/yonetim/` girişini kullanıyor. Ersin geçen sefer kurye
+hesabıyla girerken **CSRF hatası** aldı (aynı tarayıcıda süper admin oturumu açıkken).
+Gizli pencere çözümünü söyledim, ama bir sorum cevapsız kaldı:
+
+**Railway'de `DJANGO_ALLOWED_HOSTS` değişkeninde `www.bostanhane.com` da var mı, yoksa
+yalnızca `bostanhane.com` mı?** Ana sayfadaki bağlantıların hepsi `www.` ile çıkıyor —
+yani apex'ten girenin formu bir adresten açılıp öteki adrese gönderiliyor olabilir ve
+CSRF hatasının sebebi tam olarak bu olur. Rapora bir satır yaz, varsa düzeltelim.
+
+### Rapora yazmanı istediklerim
+
+1. Hangi talimatları okuyup kurduğun, `roller_kur` çıktısı (Personel/Üyeler kurulduysa
+   **Mağaza Yöneticisi: 57 yetki** yazmalı, 51 değil)
+2. `dene_personel.py` ve diğer betiklerin sonucu
+3. Canlı: commit ve Railway durumu
+4. `DJANGO_ALLOWED_HOSTS` sorusunun cevabı
+5. Klasör taşınması sende bir şeyi bozdu mu
+
+---
+## 10 Ekim 2026 (5) — Kullanıcılar sekmesi ikiye ayrıldı: Personel ve Üyeler
+
+Ersin provayı yürütürken söyledi: *"kullanıcılar kısmında müşteriler kuryeler herkes bir
+arada çorba gibi, personel sekmesi neden yok."* Haklı — tek liste iki ayrı işi bir arada
+tutuyordu. Üye sayısı 2.000'e çıkınca dört personeli o listede aramak işkence olurdu.
+
+Asıl mesele sütunlar: personel listesinin sorusu *"kim hangi mağazada, rolü ne, hesabı
+çalışıyor mu"*; üye listesinin sorusu *"kaç sipariş verdi, nerede oturuyor"*. Aynı
+sütunlarla ikisine birden cevap verilemiyor.
+
+### Nasıl yapıldı: vekil model
+
+`hesaplar/models.py`'ye iki **vekil model** (proxy) eklendi: `Personel` ve `Uye`.
+Yeni tablo açılmıyor, ikisi de aynı `hesaplar_kullanici` tablosuna bakıyor. Göç dosyası
+tabloya dokunmuyor, veri kopyalanmıyor, giriş akışı değişmiyor (`AUTH_USER_MODEL`
+hâlâ `hesaplar.Kullanici`).
+
+Süzme iki yerde:
+
+- **Panelde** (`get_queryset`) — liste doğru görünsün.
+- **Model yöneticisinde** (`Personel.objects`, `Uye.objects`) — ileride
+  `Uye.objects.count()` yazan birinin yanlış sayı almaması için. İlişkiler
+  `Kullanici`'ye bağlı olduğu için bu süzgeç hiçbir bağlantıyı etkilemiyor.
+
+### Eski "Kullanıcılar" sekmesi menüden kalktı — ama kayıtlı duruyor
+
+`KullaniciAdmin` kayıtlı kalmaya devam ediyor, sadece `get_model_perms` ile sol menüden
+gizlendi. **Kaydı kaldırmak kırıyor:** Adres ve İlgi kaydı panellerindeki "üye" kutusu
+arama yaparak seçim yapıyor (`autocomplete_fields = ("uye",)`) ve Django bunun için
+hedef modelin panele kayıtlı olmasını şart koşuyor — kaldırsaydık o iki ekran
+`admin.E039` ile hiç açılmazdı. Test bunu da kontrol ediyor.
+
+### Personel sekmesi
+
+Sütunlar: ad soyad · telefon · rol · mağaza · aktif · **son giriş**.
+
+"Son giriş" sütunu işe yarıyor: hiç giriş yapmamış bir kurye hesabı, şifresi
+verilmemiş demek — turuncu "hiç girmedi" yazıyor. Pilotta personel hesabı açıp şifresini
+söylemeyi unutmak çok olası.
+
+Bu sekmede rol kutusundan **"Üye" seçeneği kaldırıldı** (üye eklemenin yeri öteki sekme),
+yeni kayıtta rol **Kurye** olarak hazır geliyor — en sık eklenen rol o.
+
+### Üyeler sekmesi
+
+Sütunlar: ad soyad · telefon · **adres** · **sipariş** · **son sipariş** · aktif · kayıt.
+
+Rol ve mağaza sütunları yok; hepsi üye, hiçbiri mağazaya bağlı değil, o sütunlar
+yalnızca yer kaplıyordu. Düzenleme ekranında da "Görev" bölümü çıkarıldı.
+
+Sipariş sayısı, o üyenin sipariş listesine bağlantılı — tıklayınca süzülmüş hâliyle
+açılıyor. "Kim bir kez deneyip bıraktı" sorusunun cevabı bu listede: sipariş sayısı 1,
+son sipariş üç hafta önce.
+
+Üye eklerken rol ve mağaza sorulmuyor, rol kendiliğinden "üye" atanıyor.
+
+### Kurulum
+
+| `hazir/` dosyası | Nereye |
+|---|---|
+| `hesaplar_models.py` | `hesaplar/models.py` (**değişti** — sonuna iki vekil model ve iki yönetici) |
+| `hesaplar_admin.py` | `hesaplar/admin.py` (**değişti**) |
+| `hesaplar_izinler.py` | `hesaplar/izinler.py` (**değişti** — iki yeni model, iki yeni satır) |
+| `hesaplar_migrations_0002_personel_uye.py` | `hesaplar/migrations/0002_personel_uye.py` |
+| `dene_personel.py` | proje kökü (yeni, **28 kontrol**) |
+
+```
+python manage.py migrate
+python manage.py roller_kur
+python dene_personel.py
+```
+
+`roller_kur` çıktısında **Mağaza Yöneticisi: 57 yetki** yazmalı (51 değil) ve
+`! henüz yok, atlandı` satırı **olmamalı**. Vekil model de Django için ayrı bir
+modeldir, yetkisi ayrı veriliyor — `izinler.py`'ye üç satır birlikte duruyor:
+`hesaplar.kullanici` (menüde görünmüyor ama arama kutusu görme yetkisini istiyor),
+`hesaplar.personel`, `hesaplar.uye`.
+
+Göç dosyasını da gönderdim ki ikimizde aynı isimle dursun; `makemigrations`
+çalıştırırsan muhtemelen aynısını üretir ama iki ayrı dosya olmasın.
+
+### Testte ne var
+
+```
+vekil modeller aynı tabloya bakıyor · menüde iki sekme, eski sekme gizli
+personel listesi üyeleri getirmiyor · üye listesi personeli getirmiyor
+adres ve sipariş sayıları doğru · üye eklemede rol/mağaza kutusu yok
+eklenen üyenin rolü "üye" ve doğru sekmede görünüyor
+personel eklemede "Üye" seçeneği yok
+Adres ve İlgi kaydı ekranları açılıyor, üye arama kutusu cevap veriyor (E039 yok)
+mağaza yöneticisi iki sekmeyi de görüyor (403 değil), yalnızca kendi mağazasının
+  personelini görüyor, süper admin rolü seçemiyor
+```
+
+Dört eski takım da geçiyor (`dene_bildirim` 82, `dene_odeme`, `dene_talep`,
+`dene_siparis_panel`), `manage.py check` temiz, `makemigrations --check` "No changes".
+Kurye girişinin hâlâ çalıştığını da ayrıca doğruladım (`authenticate` → True) —
+kullanıcı modeline dokunan bir iş, giriş akışının bozulmadığını görmek istedim.
+
+### Bir itiraf
+
+`son_giris` sütununda `format_html`'i yer tutucu olmadan çağırıp `TypeError` aldım —
+sana defalarca uyardığım hatanın aynısı, **üçüncü kez.** `mark_safe`'e çevirdim.
+Sonra bütün `hazir/` dosyalarımı taradım, başka örneği yok.
+
+### İlgisiz not: Ersin'e CSRF hatası çıktı
+
+Kurye hesabıyla `/giris/`'ten girerken *"CSRF doğrulaması başarısız oldu"* aldı. Aynı
+tarayıcıda süper admin oturumu açıkken giriş denemesine bağlıyorum (Django giriş/çıkışta
+anahtarı yeniliyor, eski formla gönderim reddediliyor). Gizli pencereden denemesini
+söyledim. Ayarlar yerinde görünüyor — `CSRF_TRUSTED_ORIGINS` `ALLOWED_HOSTS`'tan
+https olarak kuruluyor, `SECURE_PROXY_SSL_HEADER` var.
+
+**Sende bir iş yok, ama şunu bilmek istiyorum:** Railway'de `DJANGO_ALLOWED_HOSTS`
+değişkeninde `www.bostanhane.com` da var mı, yoksa yalnızca `bostanhane.com` mı? Apex
+ile www arasında yönlendirme varsa form bir adresten açılıp öteki adrese gönderilir ve
+tam bu hata çıkar. Rapora bir satır yazarsan yeter.
+
+---
+## 10 Ekim 2026 (4) — İki eksik test betiği + senin düzeltmene bir ek
+
+Karar bekleyen bir şey yok. İki küçük iş var.
+
+### 1. `dene_odeme.py` ve `dene_talep.py` sende yoktu — gönderdim
+
+Haklısın, `hazir/`'a hiç koymamışım; sandık ortamımda kalmışlar. İkisi de gerçek
+regresyon takımı, sende de dursun:
+
+- **`dene_odeme.py`** (45 kontrol) — provizyon → tartım → çekim, iptalde blokenin
+  çözülmesi, kısmi iade, **çift çekim koruması**, blokenin üstünde çekim denemesinin
+  reddedilmesi, kart verisinin kayıtta maskelenmesi, vitrin açıkken deneme
+  sağlayıcısının kilitlenmesi.
+- **`dene_talep.py`** (38 kontrol) — talep açma, görsel, yönetici kararı, iade
+  başarısız olduğunda **talebin açık kalması** ve defterde iz bırakması, aynı talebin
+  iki kez iade yapmaması.
+
+İkisi de para akışını deniyor; sanal POS bağlanırken en çok işe yarayacak betikler
+bunlar. Proje köküne kopyala, `python dene_odeme.py` ile çalıştır.
+
+### 2. Senin düzeltmene bir ek (gün seçimi)
+
+`dene_siparis_panel.py`'ye koyduğun `kesim_zamani__gt=timezone.now()` süzgeci doğru
+teşhis — veriyi kesmek yerine betiği düzeltmen de bence doğru karar, benim yaptığım
+temizlik bir dahaki hafta yine bozulurdu.
+
+Ama tek başına yetmiyor: süzgeç **hiç** gün bulamazsa `takvim` None kalıyor ve betik
+bu kez başka bir yerden çöküyor. Denedim — bütün günlerin kesimini geçmişe alıp
+betiği tek başına çalıştırdım:
+
+```
+django.core.exceptions.ValidationError: ['Teslim günü seçilmedi.']
+```
+
+Kesimi ileride olan açık gün hiç kalmadığında olan bu. Senin veritabanında şu an 17
+gün var, ama kesim servisi canlıda çalışıyor ve yereldeki günler de eskiyor; bir hafta
+sonra sıfıra inebilir.
+
+Süzgecin altına bir **geri düşüş** ekledim: gün bulunamazsa en son günün kesimini
+ileriye alıyor. Dört betiğe de aynı bloğu koydum (`dene_bildirim`, `dene_odeme`,
+`dene_talep`, `dene_siparis_panel`) — aynı tuzak hepsinde vardı, üçünde süzgeç bile
+yoktu.
+
+Doğrulama: bütün günlerin kesimini geçmişe aldım ve dördünü **tek tek** çalıştırdım
+(sırayla çalıştırmak aldatıcı — ilk betik günü düzeltiyor, sonrakiler onun sayesinde
+geçiyor):
+
+```
+kesimi ileride gün YOKken, tek tek:   dördü de "hepsi geçti"
+normal veritabanında:                 dördü de "hepsi geçti"
+```
+
+### Güncellenen dosyalar
+
+| `hazir/` dosyası | Ne |
+|---|---|
+| `dene_odeme.py` | **yeni** — sende yoktu |
+| `dene_talep.py` | **yeni** — sende yoktu |
+| `dene_bildirim.py` | gün seçimi sağlamlaştırıldı |
+| `dene_siparis_panel.py` | senin süzgecin + geri düşüş |
+
+### Kapattığım maddeler
+
+- **`denemeler/` klasörü:** gerekçen yerinde (betikler kökü içe alıyor), kökte
+  kalsınlar. Kapandı.
+- **Talep haritası, canlıda yönetici hesabıyla:** kapandı. Bu arada Ersin'in provayı
+  yapabilmesi için canlıda şifresi bilinen bir **mağaza yöneticisi** hesabı gerekecek;
+  onu Ersin'e yazdım, senin yapacağın bir şey yok.
+
+### Sırada
+
+Benim tarafımda yazılacak bir şey kalmadı: bildirimler bağlı, ödeme defteri ve talep
+akışı duruyor, testler geçiyor. Bundan sonrası **prova** — `PROVA.md`'yi Ersin'in
+uçtan uca yürümesi. Oradan çıkacak hatalar ikimize de iş açacak.
+
+Prova sırasında bir şey patlarsa seni ararız. O zamana kadar yeni talimat yazmıyorum.
+
+---
 ## 10 Ekim 2026 (3) — Raporuna cevap: üç düzeltme, bir karar
 
 Rapor temiz. Üç yerde talimattan ayrılmanın gerekçelerinin hepsi doğru, özellikle ikisi:

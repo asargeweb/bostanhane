@@ -34,7 +34,21 @@ SIFRE = "DenemeSifre!2026"
 m = Magaza.objects.get(slug="beysehir")
 ayarlar = SatisAyarlari.getir(m)
 uye = Kullanici.objects.filter(rol=Rol.UYE).exclude(adresler=None).first()
-takvim = TeslimTakvimi.objects.filter(hizmet_mahallesi__magaza=m).order_by("-tarih").first()
+# Yerelde kesim servisi çalışmadığı için kesim saati geçmiş ama hâlâ "açık"
+# günler kalabiliyor; onlardan birini seçince betik "sipariş saati doldu" diye
+# çöküyor (kodda sorun olmadığı hâlde). Önce kesimi ileride olan açık bir gün
+# arıyoruz; öyle bir gün hiç yoksa en son günün kesimini ileriye alıyoruz.
+# Böylece betik kimin veritabanında çalışırsa çalışsın geçiyor.
+takvim = (TeslimTakvimi.objects
+          .filter(hizmet_mahallesi__magaza=m, durum=TeslimTakvimi.Durum.ACIK,
+                  kesim_zamani__gt=timezone.now())
+          .order_by("tarih").first())
+if takvim is None:
+    takvim = (TeslimTakvimi.objects.filter(hizmet_mahallesi__magaza=m)
+              .order_by("-tarih").first())
+    takvim.durum = TeslimTakvimi.Durum.ACIK
+    takvim.kesim_zamani = timezone.now() + timedelta(hours=6)
+    takvim.save(update_fields=["durum", "kesim_zamani", "guncellendi"])
 dom = MagazaUrun.objects.get(magaza=m, urun__slug="domates")
 dom.fiyat = Decimal("32.90"); dom.aktif = True; dom.save()
 bal = MagazaUrun.objects.get(magaza=m, urun__slug="suzme-cicek-bali-850-g")
