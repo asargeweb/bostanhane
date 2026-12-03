@@ -70,7 +70,18 @@ sunucu ayarında durduğu için onu **SUNUCU oturumu** değiştiriyor; istedim:
 ```
 python manage.py takvim_tazele && python manage.py gunu_kes && python manage.py otomatik_onayla && python manage.py kesim_hatirlat
 ```
-Canlıdaki ilk çalıştırma çıktısı (ufuk) ve dağıtım teyidi SUNUCU'dan gelince aşağıya eklenecek.
+**SUNUCU yaptı ve teyit etti (04.12):**
+```
+dagitim.log  → 2026-12-04 02:46:27 TAMAM 13b36f3a canlıda (döküm: bostanhane-dagitim-20261204-0246-13b36f3a.dump)
+komut yeri   → /srv/bostanhane/docker-compose.yml, kesim servisi (systemd bostanhane-kesim.timer → docker compose run kesim)
+               yedek: docker-compose.yml.yedek-20261204
+elle çalıştırma (Result=success):
+  + Hamidiye: 1 gün (28.01) · + Beytepe: 1 gün (28.01)
+  Toplam 2 yeni gün açıldı.
+  Ufuk: 55 gün (28.01.2027)        ← ÇOK YAKIN uyarısı yok, açık gün 104
+```
+Ersin 03.12 22.29'da panelden 102 gün üretmiş (en ileri 27.01.2027); yani **site 03.12 akşamından beri
+yeniden sipariş alabiliyor**, komut artık bunu kendiliğinden sürdürüyor.
 
 ### Railway CLI sorusu (5. madde)
 Gereksiz: Bostanhane Railway'de değil. Dağıtım doğrulaması SUNUCU oturumundan geliyor
