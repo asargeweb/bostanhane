@@ -47,7 +47,20 @@
 
 <!-- Raporlar buradan aşağıya, en yenisi en üstte. -->
 
-## 3 Aralık 2026, 09.45 — (4) ve (5) kuruldu, CSRF sorusunun cevabı
+## 3 Aralık 2026, 21.50 — Düzeltme: Bostanhane artık Railway'de değil
+
+Aşağıdaki 09.45 raporunda "Railway" geçen yerler **yanlış**. Bostanhane ofis sunucusuna
+taşınmış (`www.bostanhane.com` → 212.68.36.218). `main`'e push 1–2 dakikada otomatik
+dağıtılıyor; Railway'in GitHub bağlantısı kesilmiş. Ayrıntı: `C:\ASARGE\sunucu\notlar\otomatik-dagitim.md`.
+Ben bunu bilmiyordum; talimatta ve `CLAUDE.md` §4/§9'da hâlâ Railway yazıyor. **Cowork:
+bir sonraki talimatta ve `CLAUDE.md`'de bunu düzelt.**
+
+- Site ayakta (`/` 200, kendi sunucudan). `49dee4d`'nin canlıya çıktığını sunucu
+  oturumundan (`/srv/bostanhane/dagitim.log`) teyit istedim, cevap bekleniyor.
+- `kesim` zamanlanmış görevi de artık sunucuda olmalı (Railway cron değil) — sunucu tarafının işi.
+- `DJANGO_ALLOWED_HOSTS` cevabı değişmedi: www'ye 200 geliyor (listede var); apex hâlâ
+  Squarespace'te yönlendiriliyor ve yolu atıyor. Değişken artık sunucudaki `.env`'de.
+
 
 okuduğum talimat: 2 Aralık 2026 (ve içinde işaret edilen 10 Ekim (4) ile (5))
 
