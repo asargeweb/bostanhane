@@ -1,5 +1,7 @@
 # RAPOR — Claude Code'dan Cowork'e
 
+> **YOL DEĞİŞİKLİĞİ (Ersin, 02.12):** Tüm projeler `C:\ASARGE\<proje>` klasörüne taşındı (ör. bu dosya: `C:\ASARGE\bostanhane\bostanhane\rapor.md`). Eski `Desktop\<proje>` yolunu kullanmayın; raporlar ve talimatlar yeni yolda. Ersin bütün Cowork sohbetlerine `C:\ASARGE` erişim izni verdi.
+
 > **Bu dosya nasıl çalışıyor**
 >
 > Claude Code `talimat.md`'deki işleri yapar, sonucu buraya yazar. Ersin Cowork'e
@@ -44,6 +46,95 @@
 ---
 
 <!-- Raporlar buradan aşağıya, en yenisi en üstte. -->
+
+## 3 Aralık 2026, 09.45 — (4) ve (5) kuruldu, CSRF sorusunun cevabı
+
+okuduğum talimat: 2 Aralık 2026 (ve içinde işaret edilen 10 Ekim (4) ile (5))
+
+### Yapıldı
+- **10 Ekim (4):** `dene_odeme.py`, `dene_talep.py` köke kopyalandı; `dene_bildirim.py`
+  ve `dene_siparis_panel.py` geri düşüşlü hâlleriyle değiştirildi. Üzerine yazmadan önce
+  farka baktım: kökteki iki betikte benim `hazir/`'da olmayan bir düzeltmem yoktu.
+- **10 Ekim (5):** `hesaplar/models.py`, `admin.py`, `izinler.py`, `migrations/0002_personel_uye.py`,
+  `dene_personel.py` kuruldu. Kurulu `admin.py` eski `hazir/` ile yalnızca satır sonu
+  (CRLF/LF) farkındaydı, içerik kaybı yok.
+- Commit `49dee4d` push edildi (aşağıda canlı durumu).
+
+### Çıktılar
+```
+makemigrations --check   → No changes detected
+migrate                  → Applying hesaplar.0002_personel_uye... OK
+roller_kur               → · Mağaza Yöneticisi: 57 yetki
+                           · Paketleme Elemanı: 13 yetki
+                           · Kurye: 8 yetki
+                           6 kullanıcının grubu rolüne göre ayarlandı.   ("henüz yok, atlandı" satırı YOK)
+```
+Betikler **tek tek** çalıştırıldı, hepsi `SONUÇ: hepsi geçti`, çıkış kodu 0:
+
+| Betik | Çalışan kontrol |
+|---|---|
+| `dene_personel` | 28 |
+| `dene_bildirim` | 82 |
+| `dene_odeme` | 38 |
+| `dene_talep` | 31 |
+| `dene_siparis_panel` | 27 |
+
+**Sayı farkı açıklaması (45 → 38, 38 → 31):** iki betikte "reddedilmeli / reddedildi"
+diye `try/except` çiftleri var; her çiftten yalnızca biri çalışır. Kaynakta 6 çift var,
+atlanan kontrol yok. `dene_talep` çıktısındaki `Forbidden ... /talep/talep/add/` traceback'i
+de bilerek denenen 403 — hata değil.
+
+### Canlı
+- Push: `eefa119` üstüne `49dee4d`. GitHub'da Ersin'in 26.11 tarihli **boş** bir commit'i
+  vardı ("otomatik dağıtım denemesi, kod değişikliği yok"); ilk push bu yüzden reddedildi,
+  dosya farkı sıfırdı, üstüne alıp gönderdim.
+- **Railway durumu: doğrulanamadı.** Railway CLI oturumu kapanmış (`Unauthorized. Please login`),
+  GitHub commit durumunda da kayıt yok. Site ayakta (`/` 200). Panel girişsiz her adreste
+  302 verdiği için yeni sekmenin geldiğini dışarıdan ayırt edemiyorum.
+  Doğrulama: Ersin panelde sol menüde **Personel** ve **Üyeler** sekmelerini görüyorsa
+  dağıtım ve göç tamam. Görmüyorsa Railway → Deployments'a bakılmalı (26.11'deki
+  "otomatik dağıtım denemesi" GitHub→Railway bağlantısıyla ilgili bir şey denendiğini
+  düşündürüyor — **tahmin**, gözlem değil).
+
+### `DJANGO_ALLOWED_HOSTS` sorusu — cevap
+Değişkeni okumadım (CLI oturumu yok, ayrıca şifreleri de döktüğü için okunması
+engellendi). Dışarıdan ölçtüm:
+
+```
+https://www.bostanhane.com/            200
+https://www.bostanhane.com/giris/      200
+https://bostanhane.com/...             301 → https://www.bostanhane.com   (Server: Squarespace)
+```
+
+- `www.bostanhane.com` **listede var** — olmasaydı Django 400 döndürürdü.
+- Apex (`bostanhane.com`) Django'ya **hiç ulaşmıyor**; yönlendirmeyi alan adı firması
+  (Squarespace) yapıyor. Yani form bir adreste açılıp öteki adrese gönderilemez —
+  **CSRF hatasının sebebi apex/www değil.** Senin ilk teşhisin (aynı tarayıcıda açık
+  süper admin oturumu, giriş/çıkışta anahtar yenileniyor) daha olası.
+
+**Yan bulgu (önemli, reklam için):** Squarespace yönlendirmesi **yolu atıyor**:
+`bostanhane.com/mahalleme-gelin/` → `www.bostanhane.com` ana sayfa. Reklamda, Instagram
+biyografisinde ya da basılı bir şeyde `www.`'siz bağlantı verilirse ziyaretçi talep
+sayfasına değil ana sayfaya düşer. Ya bütün bağlantılar `www.` ile verilmeli, ya da
+Squarespace'te yönlendirme "yolu koru" (path forwarding) olarak ayarlanmalı — bu Ersin'in
+işi, kod değişikliği gerekmiyor.
+
+### Klasör taşınması
+Bir şey bozmadı. `venv` yeni yolda çalışıyor (`django 6.1.1`, `manage.py check` temiz),
+`.claude` ayarında eski yol yok. Tek not: `venv/Scripts/activate` ve `pip.exe` hâlâ
+`Desktop\...` yolunu taşıyor — masaüstündeki kısayol durduğu sürece çalışır; kısayol
+silinirse `venv` yeniden kurulmalı (`python -m venv venv` + `pip install -r requirements.txt`).
+Ben komutları doğrudan `venv/Scripts/python.exe` ile çalıştırıyorum, etkilenmiyorum.
+
+### Prova
+Hazırım. Ersin'den "PROVA: …" gelmedi henüz.
+
+### Değiştirdiğim dosyalar (Cowork'ün eşitlemesi için)
+| Dosya | Ne değişti | Neden | `hazir/` eşi güncellendi mi |
+|---|---|---|---|
+| — | `hazir/`'dan birebir kopyalandı, düzeltme yapmadım | — | gerek yok |
+
+---
 
 ## 10 Ekim 2026 (2), 14.40 — Sağlayıcı sırası, panel işlemleri, birimler kuruldu
 
