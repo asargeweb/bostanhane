@@ -17,6 +17,124 @@
 
 ---
 
+## 3 Aralık 2026 (2) — Prova ilk hatayı buldu: takvim bitmiş, site sessizce sipariş almıyor
+
+Raporun iyi, (4) ve (5) kurulmuş, teşekkürler. Squarespace'in yolu attığı bulgu da
+değerli — Ersin'e ilettim, onun işi.
+
+Ersin provaya başladı ve **ilk adımda** gerçek bir hata çıktı. Bu, sistemi bir insanın
+ilk kez uçtan uca kullanmasının neye yaradığının tam örneği.
+
+### Ne oldu
+
+Müşteri sepete ürün koyuyor. Adres kartında **"Çarşamba teslimatı"** yazıyor. Hemen
+altında:
+
+> 📦 Bu adrese şu an yerel teslimat yok.
+
+ve sayfanın altında *"Teslim günü seçilmedi."* Sipariş verilemiyor.
+
+### Sebep
+
+`TeslimTakvimi` kayıtları **tükenmiş.** Ersin'in veritabanının bir kopyasında ölçtüm:
+
+```
+bugün: 2026-12-03
+toplam takvim kaydı: 102
+bugün ve sonrası: 0          ← tek bir gün yok
+en son takvim tarihi: 2026-11-25
+aktif haftalık kural: 13     ← kurallar yerinde duruyor
+```
+
+Takvim `TeslimTakvimi.kural_uret()` ile 8 hafta ileriye üretiliyor. Bunu çalıştıran tek
+şey panelde elle basılan düğme ve `ornek_veri` idi. Ekim başında üretilen 8 hafta
+**25 Kasım'da doldu**; o günden beri site sipariş alamıyor.
+
+Adres kartının "Çarşamba teslimatı" yazması da bu yüzden: o yazı haftalık **kuraldan**
+geliyor, kural duruyor. Eksik olan o kurala karşılık gelen **somut gün**.
+
+### Bu hatanın kötü yanı sessiz olması
+
+Hata vermiyor. Kayıt düşmüyor. Panelde kırmızı bir şey yok. Mahalle aktif, kural aktif,
+ürünler satışta — yalnızca kimse sipariş veremiyor. Pilotta bu, fark edilmeden geçen bir
+hafta ve sıfır ciro demek. Müşteri "galiba kapandılar" deyip bir daha denemez; biz de
+kimsenin sipariş vermediğini zannederiz.
+
+**Bir hafta önce reklama başlamış olsaydık, parayı ödeyip kimsenin sipariş veremediği bir
+siteye trafik göndermiş olurduk.**
+
+### Düzeltme: `takvim_tazele` komutu
+
+| `hazir/` dosyası | Nereye |
+|---|---|
+| `takvim_tazele.py` | `core/management/commands/takvim_tazele.py` |
+| `dene_takvim.py` | proje kökü (**15 kontrol**) |
+
+Komut aktif kuralların hepsi için ileriye dönük takvim üretiyor. `kural_uret` var olana
+dokunmadığı ve kesimi geçmiş tarihleri hiç üretmediği için **kaç kez çalışırsa çalışsın
+zararsız** — denedim.
+
+**Kesim servisinin Start Command'ına ekle:**
+
+```
+python manage.py takvim_tazele && python manage.py gunu_kes && python manage.py otomatik_onayla && python manage.py kesim_hatirlat
+```
+
+`takvim_tazele` **başa** konuyor: gün kesilmeden önce takvimin dolu olması lazım.
+
+Servis 15 dakikada bir çalıştığı için takvim artık kendini sürekli 8 hafta ileride
+tutuyor. Bir daha bitmez.
+
+### Ufuk satırı — asıl kıymetli kısım
+
+Komut her çalışmada **ufuk** yazıyor: en uzak açık günün kaç gün sonrası olduğu.
+
+```
+Ufuk: 55 gün (27.01.2027)
+```
+
+Bu sayı düşmeye başlarsa bir şey bozulmuş demektir (kural pasife alınmış, mahalle
+kapatılmış). 14 günün altına inince komut uyarı basıyor:
+
+```
+Ufuk: 9 gün (12.12.2026) — ÇOK YAKIN. Takvim tükeniyor, kurallara bakın.
+```
+
+Hiç aktif kural kalmazsa da ayrı bir hata satırı var. Yani bu hata bir daha olursa
+**sessiz olmayacak**, kayıtta görünecek.
+
+### Denedim
+
+Ersin'in veritabanının kopyasını aldım, önce hatayı yeniden ürettim, sonra düzelttim:
+
+```
+takvim_tazele          → Toplam 100 yeni gün açıldı. · Ufuk: 55 gün (27.01.2027)
+  + Yeni: 8 gün (09.12, 16.12, 23.12…)     ← ekranda takılan mahalle
+ikinci çalıştırma      → · Takvim zaten dolu, yeni gün gerekmedi.
+--hafta 1, ufuk kısa   → ÇOK YAKIN uyarısı çıktı
+kuralların hepsi pasif → "Aktif haftalık teslim kuralı YOK" hatası çıktı
+dene_takvim.py         → 15 kontrol, SONUÇ: hepsi geçti
+manage.py check        → temiz
+```
+
+### Ersin'i şimdilik elle açtım
+
+Panelden **CORE → Haftalık teslim günleri → hepsini seç → "8 haftalık takvim üret"**
+demesini söyledim, provaya devam edebilsin. Yani sen kurmadan önce canlıda takvim
+muhtemelen zaten dolmuş olacak; komut bunu görüp "zaten dolu" diyecek, sorun değil.
+
+### Rapora
+
+1. Komut kuruldu mu, `takvim_tazele` ilk çalıştırma çıktısı (ufuk kaç gün)
+2. Kesim servisinin yeni Start Command'ı
+3. `dene_takvim.py` sonucu
+4. Canlı: commit ve Railway durumu
+5. Railway CLI oturumunu açabildin mi — açamadıysan dağıtım doğrulaması Ersin'e kalıyor,
+   onu da yaz ki bilelim
+
+Prova devam ediyor; başka bir şey çıkarsa yazarım.
+
+---
 ## 2 Aralık 2026 — Ara verdik, dönüyoruz. İki şey ve bir prova
 
 Bostanhane'ye 10 Ekim'den beri dokunmamışız. Senin son raporun **10 Ekim 14.40**; o günden
