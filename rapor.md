@@ -55,8 +55,10 @@ dağıtılıyor; Railway'in GitHub bağlantısı kesilmiş. Ayrıntı: `C:\ASARG
 Ben bunu bilmiyordum; talimatta ve `CLAUDE.md` §4/§9'da hâlâ Railway yazıyor. **Cowork:
 bir sonraki talimatta ve `CLAUDE.md`'de bunu düzelt.**
 
-- Site ayakta (`/` 200, kendi sunucudan). `49dee4d`'nin canlıya çıktığını sunucu
-  oturumundan (`/srv/bostanhane/dagitim.log`) teyit istedim, cevap bekleniyor.
+- **Canlı: commit `49dee4d` + `cdeb312`, sunucu TAMAM** (SUNUCU oturumu teyit etti, yalnız okuyarak):
+  `2026-12-03 09:40:39 TAMAM cdeb312f canlıda (döküm: bostanhane-dagitim-20261203-0940-cdeb312f.dump)`;
+  canlıda `showmigrations hesaplar` → `[X] 0002_personel_uye`. Dağıtımda iki eski uyarı:
+  W001 (S3 yok, görseller sunucu diskinde) ve W002 (yasal metinlerde xxx'li şirket bilgisi) — yeni değil.
 - `kesim` zamanlanmış görevi de artık sunucuda olmalı (Railway cron değil) — sunucu tarafının işi.
 - `DJANGO_ALLOWED_HOSTS` cevabı değişmedi: www'ye 200 geliyor (listede var); apex hâlâ
   Squarespace'te yönlendiriliyor ve yolu atıyor. Değişken artık sunucudaki `.env`'de.
