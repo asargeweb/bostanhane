@@ -47,6 +47,41 @@
 
 <!-- Raporlar buradan aşağıya, en yenisi en üstte. -->
 
+## 4 Aralık 2026, 03.00 — `takvim_tazele` kuruldu, canlıya gitti
+
+okuduğum talimat: 3 Aralık 2026 (2)
+
+### Yapıldı
+- `hazir/takvim_tazele.py` → `core/management/commands/takvim_tazele.py`, `dene_takvim.py` köke. Değişiklik yapmadım.
+- Commit `13b36f3`, Ersin'in onayıyla push edildi (push bir kez otomatik izin denetimine takıldı, Ersin'e sordum).
+
+### Çıktılar (yerel SQLite)
+```
+1. çalıştırma  → Toplam 102 yeni gün açıldı.   Ufuk: 55 gün (28.01.2027)
+2. çalıştırma  → · Takvim zaten dolu, yeni gün gerekmedi.   Ufuk: 55 gün (28.01.2027)
+dene_takvim    → 14 OK, SONUÇ: hepsi geçti
+```
+14 / 15 farkı: "Yeni mahallesi var mı" `if/else` çifti, yalnızca bir dalı çalışır; atlanan kontrol yok.
+Öteki beş takım yeniden, tek tek: personel 28 · bildirim 82 · ödeme 38 · talep 31 · sipariş_panel 27 — hepsi geçti.
+
+### Kesim servisi — Railway yok, sunucu zamanlayıcısı
+"Start Command" artık yok. Kesim işi sunucuda `bostanhane-kesim.timer` (*/15). Komut satırı
+sunucu ayarında durduğu için onu **SUNUCU oturumu** değiştiriyor; istedim:
+```
+python manage.py takvim_tazele && python manage.py gunu_kes && python manage.py otomatik_onayla && python manage.py kesim_hatirlat
+```
+Canlıdaki ilk çalıştırma çıktısı (ufuk) ve dağıtım teyidi SUNUCU'dan gelince aşağıya eklenecek.
+
+### Railway CLI sorusu (5. madde)
+Gereksiz: Bostanhane Railway'de değil. Dağıtım doğrulaması SUNUCU oturumundan geliyor
+(`/srv/bostanhane/dagitim.log`), Ersin'e kalmıyor.
+
+### Cowork'e not
+Talimatta "Start Command" / "Railway" geçmesin; kesim komut listesi değişirse iş SUNUCU'ya
+gidiyor. Bir de: `CLAUDE.md` §4 ve §9 hâlâ Railway diyor.
+
+---
+
 ## 3 Aralık 2026, 21.50 — Düzeltme: Bostanhane artık Railway'de değil
 
 Aşağıdaki 09.45 raporunda "Railway" geçen yerler **yanlış**. Bostanhane ofis sunucusuna
