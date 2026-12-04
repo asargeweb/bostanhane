@@ -15,7 +15,7 @@ from io import StringIO
 from rest_framework.test import APIClient
 
 from bildirim.models import Bildirim
-from core.models import Magaza, Mahalle, SatisAyarlari, TeslimTakvimi
+from core.models import HizmetMahallesi, Ilce, Magaza, Mahalle, SatisAyarlari, TeslimTakvimi
 from hesaplar.models import Adres, Kullanici, Rol
 from katalog.models import MagazaUrun, StokHareketi
 from odeme.models import OdemeIslemi
@@ -304,8 +304,32 @@ kontrol("web: iptal + bloke çözüldü", ws.durum == Siparis.Durum.IPTAL and
         ws.odeme_islemleri.filter(tur=OdemeIslemi.Tur.BLOKE_COZ, durum=OdemeIslemi.Durum.BASARILI).exists())
 
 # ==========================================================================
+print("— hizmet alanı ve kargo")
+anonim = APIClient()
+r = anonim.get(f"/api/v1/hizmet-alani/?mahalle={hizmet.mahalle_id}")
+kontrol("hizmet alanı girişsiz 200", r.status_code == 200, r.content[:200])
+kontrol("hizmet verilen mahalle: yerel, teslim günleri yazıyor",
+        r.json()["kanal"] == "yerel" and r.json()["teslim_gunleri"] and r.json()["kargo"] is None, r.json())
+r = anonim.get(f"/api/v1/hizmet-alani/?mahalle={alan_disi.pk}&ilce={alan_disi.ilce_id}")
+kontrol("alan dışı mahalle: kargo, kargo henüz kapalı",
+        r.json()["kanal"] == "kargo" and r.json()["kargo"]["acik"] is False, r.json())
+yanlis_ilce = Ilce.objects.exclude(pk=alan_disi.ilce_id).first()
+kontrol("mahalle başka ilçedeyse 400",
+        anonim.get(f"/api/v1/hizmet-alani/?mahalle={alan_disi.pk}&ilce={yanlis_ilce.pk}").status_code == 400)
+kontrol("mahallesiz 400", anonim.get("/api/v1/hizmet-alani/").status_code == 400)
+kontrol("kargo vitrininde kargo bilgisi", v2["kargo"] is not None and v2["kargo"]["acik"] is False)
+kontrol("yerel vitrinde kargo bilgisi yok", v["kargo"] is None)
+r = kc.post("/api/v1/sepet/kalemler/", {"urun_slug": bal.urun.slug, "miktar": 1}, format="json")
+kontrol("kargo müşterisi kargoya uygun ürünü sepete ekleyebiliyor", r.status_code == 201, r.content[:200])
+kontrol("kargo sepetinde sipariş kapalı, sebebi yazıyor",
+        not r.json()["siparise_hazir"] and "Kargo" in r.json()["engel"], r.json().get("engel"))
+r = kc.post("/api/v1/siparisler/", {"on_bilgilendirme": True, "mesafeli_satis": True}, format="json")
+kontrol("kargo siparişi reddediliyor (400)", r.status_code == 400, r.content[:200])
+
+# ==========================================================================
 print("— kurye")
-from core.models import HizmetMahallesi, Ilce
+from django.test import Client
+from django.urls import reverse
 kurye = Kullanici.objects.filter(telefon="5550001103").first() or Kullanici.objects.create_user(
     telefon="5550001103", password=SIFRE, ad_soyad="Api Kurye", rol=Rol.KURYE, magaza=magaza)
 kurye.rol = Rol.KURYE; kurye.magaza = magaza; kurye.is_active = True; kurye.save()

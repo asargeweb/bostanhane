@@ -22,7 +22,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
-from core.models import SatisAyarlari
+from core.models import Mahalle, SatisAyarlari
 from hesaplar.forms import GirisFormu, KayitFormu
 from hesaplar.models import Rol
 from katalog.models import Kategori
@@ -222,6 +222,8 @@ def vitrin(request):
                     "ucretsiz_teslimat_esigi": cikti.para(a.ucretsiz_teslimat_esigi),
                     "provizyon_tampon_orani": str(a.provizyon_tampon_orani)},
         "deneme_modu": a.test_modunda_mi,
+        # Kargo müşterisine teslim günü yerine kargo bilgisi.
+        "kargo": KARGO_BILGISI if b.kanal == Kanal.KARGO else None,
         "kategoriler": kategoriler,
         "urunler": urunler,
     })
@@ -487,3 +489,49 @@ def kurye_ulasilamadi(request, numara):
     except ValidationError as e:
         return dogrulama_hatasi(e)
     return Response(cikti.durak_ciktisi(siparis))
+
+
+# ==========================================================================
+# B.7 — HİZMET ALANI VE KARGO
+# ==========================================================================
+# Kargo satışı henüz açılmadı: ücret, ücretsiz kargo eşiği ve tahmini gün belirlenmedi.
+# Sayı uydurmuyoruz; değerler belirlenince SatisAyarlari'na alan olarak girecek.
+KARGO_BILGISI = {
+    "acik": False,
+    "ucret": None,
+    "ucretsiz_esik": None,
+    "tahmini_gun": None,
+    "not": "Kargoyla satış henüz açılmadı.",
+}
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def hizmet_alani(request):
+    """
+    Uygulama ilk açılışta soruyor: bu mahalleye kurye geliyor mu, yoksa kargo mu?
+    Girişsiz. `il` ve `ilce` verilirse mahallenin onlara ait olduğu denetlenir.
+    """
+    mahalle_id = sayi_oku(request.query_params.get("mahalle"))
+    if mahalle_id is None:
+        return hata("Mahalle seçin.", alanlar={"mahalle": ["Zorunlu."]})
+    mahalle = Mahalle.objects.select_related("ilce__il").filter(pk=mahalle_id).first()
+    if mahalle is None:
+        return hata("Mahalle bulunamadı.", status.HTTP_404_NOT_FOUND)
+    il, ilce = sayi_oku(request.query_params.get("il")), sayi_oku(request.query_params.get("ilce"))
+    if (ilce is not None and mahalle.ilce_id != ilce) or (il is not None and mahalle.ilce.il_id != il):
+        return hata("Mahalle seçilen il ya da ilçede değil.")
+
+    hizmet = mahalle.yerel_hizmet()
+    yerel = hizmet is not None and hizmet.magaza.aktif
+    siradaki = siradaki_teslimler(hizmet, adet=1) if yerel else []
+    return Response({
+        "kanal": Kanal.YEREL if yerel else Kanal.KARGO,
+        "yerel_teslimat": yerel,
+        "mahalle": {"id": mahalle.pk, "ad": mahalle.ad, "ilce": mahalle.ilce.ad,
+                    "il": mahalle.ilce.il.ad},
+        "magaza": {"ad": hizmet.magaza.ad, "slug": hizmet.magaza.slug} if yerel else None,
+        "teslim_gunleri": hizmet.teslim_gunleri_metni() if yerel else None,
+        "siradaki_teslimat": cikti.teslimat_ciktisi(siradaki[0]) if siradaki else None,
+        "kargo": None if yerel else KARGO_BILGISI,
+    })
