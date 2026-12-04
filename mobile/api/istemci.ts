@@ -1,0 +1,70 @@
+// Sunucuyla konuşan tek yer. Token telefonun şifreli kasasında (expo-secure-store) durur;
+// AsyncStorage şifresiz olduğu için kullanılmıyor.
+
+import * as SecureStore from 'expo-secure-store';
+import type { GirisCevabi, Sepet, Vitrin } from './turler';
+
+// www. ile: çıplak alan adı yönlendirmesi yolu atıyor (/api/v1/... ana sayfaya düşüyor).
+const VARSAYILAN = 'https://www.bostanhane.com/api/v1/';
+const TEMEL = (process.env.EXPO_PUBLIC_API_URL || VARSAYILAN).replace(/\/?$/, '/');
+const TOKEN_ANAHTARI = 'bostanhane_token';
+
+export class ApiHatasi extends Error {
+  durum: number;
+  alanlar: Record<string, string[]>;
+  constructor(mesaj: string, durum: number, alanlar: Record<string, string[]> = {}) {
+    super(mesaj);
+    this.durum = durum;
+    this.alanlar = alanlar;
+  }
+}
+
+// 401 gelince ne olacağına ekran katmanı karar verir (oturum.tsx girişe yollar).
+let oturumDustu: (() => void) | null = null;
+export function oturumDusunce(isle: (() => void) | null) {
+  oturumDustu = isle;
+}
+
+export const tokenOku = () => SecureStore.getItemAsync(TOKEN_ANAHTARI);
+export const tokenYaz = (t: string) => SecureStore.setItemAsync(TOKEN_ANAHTARI, t);
+export const tokenSil = () => SecureStore.deleteItemAsync(TOKEN_ANAHTARI);
+
+async function istek<T>(yol: string, secenek: { yontem?: string; govde?: unknown } = {}): Promise<T> {
+  const token = await tokenOku();
+  const basliklar: Record<string, string> = { Accept: 'application/json' };
+  if (secenek.govde !== undefined) basliklar['Content-Type'] = 'application/json';
+  if (token) basliklar.Authorization = `Token ${token}`;
+
+  let cevap: Response;
+  try {
+    cevap = await fetch(TEMEL + yol, {
+      method: secenek.yontem ?? 'GET',
+      headers: basliklar,
+      body: secenek.govde === undefined ? undefined : JSON.stringify(secenek.govde),
+    });
+  } catch {
+    throw new ApiHatasi('Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.', 0);
+  }
+
+  if (cevap.status === 204) return undefined as T;
+  const veri = await cevap.json().catch(() => null);
+
+  if (cevap.status === 401 && token) {
+    await tokenSil();
+    oturumDustu?.();
+  }
+  if (!cevap.ok) {
+    // Sunucunun Türkçe cümlesi olduğu gibi gösterilir; o cümleler müşteriye göre yazıldı.
+    const mesaj = veri?.hata ?? veri?.detail ?? `Beklenmeyen bir sorun oldu (${cevap.status}).`;
+    throw new ApiHatasi(mesaj, cevap.status, veri?.alanlar ?? {});
+  }
+  return veri as T;
+}
+
+export const api = {
+  giris: (telefon: string, sifre: string) =>
+    istek<GirisCevabi>('giris/', { yontem: 'POST', govde: { telefon, sifre } }),
+  cikis: () => istek<void>('cikis/', { yontem: 'POST' }),
+  vitrin: () => istek<Vitrin>('vitrin/'),
+  sepet: () => istek<Sepet>('sepet/'),
+};

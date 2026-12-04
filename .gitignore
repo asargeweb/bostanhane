@@ -38,3 +38,8 @@ node_modules/
 talimat.md
 talimat-*.md
 rapor.md
+
+# Mobil uygulama (mobile/.gitignore da var; burada güvence)
+mobile/node_modules/
+mobile/.expo/
+mobile/.env
