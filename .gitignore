@@ -33,3 +33,8 @@ node_modules/
 
 # Claude Code kişisel ayarları
 .claude/settings.local.json
+
+# Cowork <-> Claude Code not defteri: surum gecmisine girmez (git islemleri birbirimizin yazdigini geri almasin)
+talimat.md
+talimat-*.md
+rapor.md

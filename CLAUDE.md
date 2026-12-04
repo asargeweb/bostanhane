@@ -70,7 +70,7 @@ mağazasını. Bu kısıtlama sorgu seviyesinde uygulanmalı, sadece şablonda g
 | Veritabanı | SQLite (yerel) / PostgreSQL (canlı), `DB_MOTOR` ile seçilir |
 | Web arayüz | Django template'leri |
 | Mobil | React Native (Expo), repo içinde `mobile/` klasöründe (henüz yok) |
-| Canlı ortam | Sunucu kararı verilmedi; Railway veya kendi sunucu |
+| Canlı ortam | **Kendi ofis sunucumuz** (212.68.36.218). `main`'e push 1–2 dakikada kendiliğinden dağıtılır. Railway terk edildi. |
 
 ### Klasör düzeni
 
@@ -95,9 +95,17 @@ adim-*.md              ← adım adım kurulum ve geliştirme notları
 | `ornek_veri` | Mağaza, pilot hizmet mahalleleri, teslim günleri, 8 haftalık takvim |
 | `ornek_hesaplar` | Örnek personel ve üye (şifresiz — giriş yapamazlar) |
 
-Canlı ortamda bu komutlar `Procfile` içinde her dağıtımda kendiliğinden çalışır.
-**Dikkat:** Railway'de web servisinin *Start Command* ayarı boş kalmalı; doluysa `Procfile`'ı
-geçersiz kılar (30 Eylül'de eski bir komut bu yüzden roller/yönetici/ilk veriyi atlattı).
+Canlı ortamda bu komutlar her dağıtımda kendiliğinden çalışır.
+
+**Zamanlanmış iş (kesim):** sunucuda `bostanhane-kesim.timer` (systemd, 15 dakikada bir)
+→ `docker compose run kesim`. Komut listesi `/srv/bostanhane/docker-compose.yml` içinde:
+
+```
+takvim_tazele && gunu_kes && otomatik_onayla && kesim_hatirlat
+```
+
+`takvim_tazele` başta: gün kesilmeden önce takvimin dolu olması gerekiyor. Bu listeyi
+**Claude Code değil, SUNUCU oturumu** değiştirir. Dağıtım kaydı: `/srv/bostanhane/dagitim.log`.
 
 ### Planlanan uygulamalar (sırayla eklenecek)
 
@@ -233,20 +241,33 @@ Yoksa Cowork'ün sonraki sürümü düzeltmenin üzerine yazar.
 
 ---
 
-## 9. Şu anki durum (2 Ekim 2026)
+## 9. Şu anki durum (4 Aralık 2026)
 
-**Canlıda çalışıyor** (bostanhane.com, Railway + PostgreSQL):
-`core` · `hesaplar` · `katalog` · `siparis` — ve müşteri tarafı: kayıt, giriş, hesabım,
-adreslerim, ürün vitrini, ürün sayfası, sepet, siparişlerim, sipariş iptali.
+**Canlıda çalışıyor** (bostanhane.com, kendi sunucumuz + PostgreSQL):
+`core` · `hesaplar` · `katalog` · `siparis` · `odeme` · `depo` · `lojistik` · `talep` ·
+`bildirim`. Müşteri tarafı: kayıt, giriş, hesabım, adreslerim, vitrin, ürün sayfası,
+sepet, siparişlerim, iptal, teslim onayı, sorun bildirimi. Personel tarafı: depo
+(toplama, tartım, alım listesi), kurye ekranı, yönetim paneli.
 
 **Vitrin `test` modunda.** Giriş yapmayan ziyaretçi "yakında" sayfasını görür; giriş yapan
 ürünleri görür ve **deneme siparişi** verebilir. Gerçek satışa geçmek için sanal POS ve
 yasal metinler gerekiyor — o zamana kadar `SatisAyarlari.vitrin_modu` test kalacak.
 
-**Yerelde bitti, canlıya gidecek:** paketleme (depo) ekranları, alım listesi,
-`IlgiKaydi` düzeltmesi.
+**Bildirimler bağlı:** sekiz mesaj türü, akışta yedi tetik noktası, SMS sağlayıcısı
+`deneme` (sözleşme asarge adına yapılacak, başlık BOSTANHANE). Mesaj gitmemesi siparişi
+bozmuyor; defterde parça sayısı görünüyor.
 
-**Yazılıyor:** kurye ekranı (Claude Code) · yasal metinler (Cowork).
+**Takvim kendini tazeliyor:** `takvim_tazele` kesim servisinde. 3 Aralık'ta takvim
+tükenip site sessizce sipariş almayı kesmişti — artık her çalışmada "ufuk" yazıyor.
+
+**Sırada:** `api` uygulaması (mobil için, sözleşmesi talimatta yazılı) → React Native
+uygulaması. Tasarımlar bitti: dokuz ekran, yedi müşteri + iki kurye + kod okutma.
+
+**Ürün yelpazesi (3 Aralık kararı):** ürünler kendi depomuzdan çıkıyor, "pazardan alım"
+ifadesi kullanılmıyor. Taze ürün teslim sabahı hazırlanır. Dört kategori: günlük
+(süt, yumurta) · sebze & meyve · yöresel paketli · kuruyemiş. Kuruyemiş ve dayanıklı
+ürünler **kargoyla** her ile gidiyor; hizmet alanındaki müşteri her şeyi kuryeden alır,
+kargo ücreti ödemez. Süt ve yumurta mahallenin kendi gününde geliyor, ayrı günlük rota yok.
 
 ### Kurulan veri modeli — kısa harita
 
@@ -256,7 +277,11 @@ yasal metinler gerekiyor — o zamana kadar `SatisAyarlari.vitrin_modu` test kal
 | `hesaplar` | `Kullanici` · `Adres` |
 | `katalog` | `Birim` · `Kategori` · `Urun` · `MagazaUrun` · `StokHareketi` |
 | `siparis` | `Sepet` · `SepetKalemi` · `Siparis` · `SiparisKalemi` + `alim_listesi()` · `gunu_kes()` |
+| `odeme` | `OdemeIslemi` (defter: provizyon · çekim · iade · bloke çöz) |
+| `talep` | `Talep` · `TalepGorseli` |
+| `bildirim` | `Bildirim` (defter, salt okunur) |
 | `depo` | modeli yok — paketleme ve alım listesi ekranları |
+| `lojistik` | modeli yok — kurye ekranları |
 
 **Sipariş motorunun kuralları** (değiştirmeden önce sor):
 
@@ -269,8 +294,14 @@ yasal metinler gerekiyor — o zamana kadar `SatisAyarlari.vitrin_modu` test kal
 - Para her yerde `core.araclar.para_yaz()` ile yazılır: `1.250,50 ₺`.
 
 **Bekleyen işler (Ersin tarafı):**
-- Beyşehir merkez mahallelerinin **doğru gün gruplaması** (canlıdaki düzen eski)
-- Şirket bilgileri (unvan, vergi no, MERSİS, adres) — yasal metinler için
+- Şirket bilgileri: unvan **ASARGE Araştırma Geliştirme Danışmanlık Yazılım San. ve Tic.
+  Ltd. Şti.** (Çankaya/Ankara, 2018) — vergi no, MERSİS ve tam adres hâlâ gerekiyor;
+  yasal metinlerde `xxx` duruyor (dağıtım uyarısı W002)
+- SMS sözleşmesi asarge adına, iki başlık: BOSTANHANE · SECMENNEDIYOR. Unvandan farklı
+  başlık için **marka tescil belgesi** isteniyor — firmaya "başvuru belgesi yeterli mi"
+  diye sorulacak
+- Apex yönlendirmesi **yolu atıyor**: `bostanhane.com/mahalleme-gelin/` ana sayfaya
+  düşüyor. Reklamda `www.` ile bağlantı verilmeli ya da Squarespace'te düzeltilmeli
 - Sanal POS başvurusu (iyzico / PayTR): provizyon + sonradan çekim, token, kısmi iade
 - Cloudflare R2 `bostanhane` kovası ve anahtarları
 - Panelden ürün fiyatlarının girilmesi
