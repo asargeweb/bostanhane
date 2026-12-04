@@ -152,13 +152,14 @@ def duzenle_hucresi(metin, dugme, alan):
 @admin.register(Urun)
 class UrunAdmin(admin.ModelAdmin):
     list_display = ("ad", "kategori", "birim_kisa", "fiyat_kutusu", "stok_kutusu",
-                    "tartili_isareti", "kanallar_metni", "raf_omru_gun", "aktif")
+                    "tartili_isareti", "kanallar_metni", "raf_omru_gun", "taze_mi", "aktif")
     list_filter = ("kategori", "birim", "aktif", "tartili_mi", "yerel_satis",
-                   "kargo_satis", "kurumsal_satis", "soguk_zincir", "abonelige_uygun")
+                   "kargo_satis", "kurumsal_satis", "soguk_zincir", "abonelige_uygun", "taze_mi")
     search_fields = ("ad", "aciklama", "mevsim")
     list_select_related = ("kategori", "birim")
     prepopulated_fields = {"slug": ("ad",)}
-    list_editable = ("aktif",)
+    # taze_mi listeden işaretlensin: Ersin elli ürünü tek tek açmasın.
+    list_editable = ("taze_mi", "aktif")
     inlines = [MagazaUrunSatiri]
     fieldsets = (
         ("Ürün", {"fields": ("kategori", "ad", "slug", "aciklama", "gorsel", "sira", "aktif")}),
@@ -175,7 +176,7 @@ class UrunAdmin(admin.ModelAdmin):
             "fields": (("yerel_satis", "kargo_satis"), ("kurumsal_satis", "abonelige_uygun")),
         }),
         ("Saklama ve uyarı", {
-            "fields": (("raf_omru_gun", "soguk_zincir"), "mevsim", "uyari_metni"),
+            "fields": (("raf_omru_gun", "soguk_zincir"), "taze_mi", "mevsim", "uyari_metni"),
         }),
     )
     actions = ["magazalara_ekle"]

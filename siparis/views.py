@@ -14,18 +14,18 @@ from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from bildirim.islemler import siparis_alindi_bildir
 from core.araclar import para_yaz
 from katalog.models import MagazaUrun
-from odeme.islemler import provizyon_al
 
+from .islemler import OdemeAlinamadi
+from .islemler import siparis_ver as siparis_ver_islemi
 from .models import SepetKalemi
-from .vitrin_araclari import sepet_bul, siradaki_teslimler, vitrin_gerekli
+from .vitrin_araclari import sepet_bul, teslimati_tazele, vitrin_gerekli
+from .vitrin_araclari import teslimat_sec as teslimat_secimi
 
 
 def _miktar(metin):
@@ -51,17 +51,8 @@ def sepet(request):
     if request.user.is_authenticated:
         adresler = list(request.user.adresler.filter(aktif=True)
                         .select_related("mahalle__ilce__il"))
-        # Adres seçilmemişse varsayılan adres öne gelsin; müşteri her seferinde seçmesin.
-        if sepet and sepet.adres_id is None and request.user.varsayilan_adres:
-            sepet.adres = request.user.varsayilan_adres
-            sepet.save(update_fields=["adres", "guncellendi"])
-    if sepet and sepet.adres_id:
-        gunler = siradaki_teslimler(sepet.adres.hizmet_mahallesi)
-        # Seçili gün artık geçerli değilse (kesim geçti) ilk açık gün seçilsin.
-        if gunler and (sepet.teslim_takvimi_id is None
-                       or sepet.teslim_takvimi_id not in {g.pk for g in gunler}):
-            sepet.teslim_takvimi = gunler[0]
-            sepet.save(update_fields=["teslim_takvimi", "guncellendi"])
+    if sepet:
+        gunler = teslimati_tazele(sepet, request.user)
 
     kalemler = (sepet.kalemler.select_related("magaza_urun__urun__birim")
                 if sepet else [])
@@ -120,16 +111,19 @@ def kalem_guncelle(request, pk):
 def teslimat_sec(request):
     """Sepette adres ve teslim günü seçimi."""
     sepet = sepet_bul(request, request.magaza, olustur=True)
-    adres = request.user.adresler.filter(pk=request.POST.get("adres") or 0, aktif=True).first()
-    if adres and adres.pk != sepet.adres_id:
-        sepet.adres = adres
-        sepet.teslim_takvimi = None          # gün mahalleye bağlı; adres değişince yeniden seçilir
-    gun = request.POST.get("gun")
-    if gun and sepet.adres_id:
-        gecerli = {g.pk: g for g in siradaki_teslimler(sepet.adres.hizmet_mahallesi)}
-        if gun.isdigit() and int(gun) in gecerli:
-            sepet.teslim_takvimi = gecerli[int(gun)]
-    sepet.save(update_fields=["adres", "teslim_takvimi", "guncellendi"])
+    adres = request.POST.get("adres") or ""
+    gun = request.POST.get("gun") or ""
+    # Eski davranış korunuyor: geçersiz seçim sessizce yok sayılır, ekran yeniden açılır.
+    if adres.isdigit():
+        try:
+            teslimat_secimi(sepet, request.user, adres_id=int(adres))
+        except ValidationError:
+            pass
+    if gun.isdigit():
+        try:
+            teslimat_secimi(sepet, request.user, gun_id=int(gun))
+        except ValidationError:
+            pass
     return redirect("sepet")
 
 
@@ -147,42 +141,19 @@ def siparis_ver(request):
     sepet = sepet_bul(request, request.magaza)
     if sepet is None:
         return redirect("sepet")
+    # Sepet → sipariş → provizyon → bildirim sırası ortak işlevde; API de onu çağırıyor.
     try:
-        siparis = sepet.siparise_cevir(kullanici=request.user)
+        siparis, provizyon = siparis_ver_islemi(sepet, request.user)
     except ValidationError as hata:
         messages.error(request, " ".join(hata.messages))
         return redirect("sepet")
-
-    # Kartta bloke. Alınamazsa sipariş açılmış sayılmaz: iptal edilir (stok geri
-    # döner) ve ürünler sepete geri konur — müşteri sepetini yeniden kurmak zorunda kalmasın.
-    try:
-        provizyon = provizyon_al(siparis, kullanici=request.user)
-        hata_metni = "" if provizyon.basarili_mi else (provizyon.hata_mesaji or "banka onay vermedi")
-    except ValidationError as hata:
-        hata_metni = " ".join(hata.messages)
-    if hata_metni:
-        siparis.iptal_et(kullanici=request.user, sebep=f"Provizyon alınamadı: {hata_metni}")
-        sepete_geri_koy(sepet, siparis)
-        messages.error(request, f"Ödeme alınamadı: {hata_metni}. Sipariş oluşturulmadı; "
+    except OdemeAlinamadi as hata:
+        messages.error(request, f"Ödeme alınamadı: {hata.mesaj}. Sipariş oluşturulmadı; "
                                 f"ürünleriniz sepette duruyor.")
         return redirect("sepet")
 
-    # Provizyondan sonra: bloke alınamayan sipariş iptal ediliyor, ona "alındı" denmemeli.
-    transaction.on_commit(lambda: siparis_alindi_bildir(siparis))
     messages.success(request, f"Deneme siparişiniz alındı: {siparis.numara}. "
                               f"Kartınızda {para_yaz(provizyon.tutar)} bloke edildi (deneme — "
                               f"gerçek para hareketi yok). Tartımdan sonra yalnızca kesin tutar çekilecek.")
     return redirect("siparis_detay", numara=siparis.numara)
-
-
-def sepete_geri_koy(sepet, siparis):
-    """Ödemesi alınamayan siparişin ürünlerini ve teslim gününü sepete geri koyar."""
-    for kalem in siparis.kalemler.select_related("magaza_urun"):
-        try:
-            sepet.ekle(kalem.magaza_urun, kalem.siparis_miktari)
-        except ValidationError:
-            pass                       # bu arada satıştan kalkmış olabilir; sepet ekranı söyler
-    if siparis.teslim_takvimi_id:
-        sepet.teslim_takvimi_id = siparis.teslim_takvimi_id
-        sepet.save(update_fields=["teslim_takvimi", "guncellendi"])
 

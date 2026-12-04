@@ -150,6 +150,11 @@ class Urun(ZamanDamgali):
     uyari_metni = models.CharField(
         "uyarı metni", max_length=200, blank=True,
         help_text="Ürün kartında ve etikette görünür. Örnek: Kullanmadan önce yıkayınız.")
+    # Vitrindeki yeşil "taze" rozeti. Rozetin metni ("O sabah sağılır" gibi) alan değil,
+    # birimden hesaplanıyor: `api/metinler.py`. Mevcut ürünler panelden işaretlenecek.
+    taze_mi = models.BooleanField(
+        "taze ürün", default=False,
+        help_text="O sabah hazırlanıp çıkan ürün. Vitrinde yeşil rozet gösterilir.")
 
     sira = models.PositiveIntegerField("sıra", default=0)
     aktif = models.BooleanField("aktif", default=True,

@@ -31,8 +31,12 @@ ileri = lambda: TeslimTakvimi.objects.filter(
     tarih__gte=bugun, durum=TeslimTakvimi.Durum.ACIK).count()
 
 print("— takvim bittiğinde (3 Aralık'ta canlıda olan)")
-# Bugünden sonraki bütün günleri silip o günkü duruma dönüyoruz.
-TeslimTakvimi.objects.filter(tarih__gte=bugun).delete()
+# Bugünden sonraki bütün günleri silip o günkü duruma dönüyoruz. Öteki betiklerin
+# (dene_odeme, dene_api...) deneme siparişi bağladığı günler silinemiyor (sipariş korumalı);
+# onlar iptal ediliyor (bayramda kapatılan gün gibi) — "ileride açık gün yok" durumu yine kuruluyor. Önceden bu satır
+# betik başka betiklerden sonra çalışınca ProtectedError ile çöküyordu.
+TeslimTakvimi.objects.filter(tarih__gte=bugun, siparisler__isnull=True).delete()
+TeslimTakvimi.objects.filter(tarih__gte=bugun).update(durum=TeslimTakvimi.Durum.IPTAL)
 kontrol("ileride açık gün kalmadı", ileri() == 0, ileri())
 metin = calistir()
 kontrol("'UFUK YOK' uyarısı çıkmadı (üretim yapıldı)", "UFUK YOK" not in metin)
@@ -72,7 +76,8 @@ kontrol("kuru çıktıda uyarı var", "KURU ÇALIŞMA" in metin)
 
 print("— ufuk uyarısı")
 sinir = bugun + timedelta(days=10)
-TeslimTakvimi.objects.filter(tarih__gt=sinir).delete()
+TeslimTakvimi.objects.filter(tarih__gt=sinir, siparisler__isnull=True).delete()
+TeslimTakvimi.objects.filter(tarih__gt=sinir).update(durum=TeslimTakvimi.Durum.IPTAL)
 metin = calistir("--hafta", "1")
 kontrol("ufuk kısalınca uyarı veriyor", "ÇOK YAKIN" in metin, metin[-160:])
 

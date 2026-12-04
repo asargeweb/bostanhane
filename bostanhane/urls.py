@@ -18,6 +18,9 @@ from core import views as core_views
 urlpatterns = [
     path("", core_views.ana_sayfa, name="ana_sayfa"),
     path("yonetim/", admin.site.urls),
+    # Mobil uygulama. Sürüm yolun içinde: mağazadaki eski sürümler aylarca ortalıkta
+    # kalıyor, v2 açılınca v1 bozulmadan yaşamaya devam etmeli.
+    path("api/v1/", include("api.urls")),
     path("", include("hesaplar.urls")),
     path("", include("katalog.urls")),
     path("", include("siparis.urls")),

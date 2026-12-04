@@ -87,6 +87,52 @@ def siradaki_teslimler(hizmet_mahallesi, adet=4):
                 .order_by("tarih")[:adet])
 
 
+def teslimati_tazele(sepet, kullanici):
+    """
+    Sepet açılırken adres ve teslim gününü yerine oturtur; seçilebilir günleri döner.
+
+    Adres seçilmemişse varsayılan adres konur (müşteri her seferinde seçmesin).
+    Seçili gün artık geçerli değilse (kesim geçti) ilk açık gün seçilir.
+    Web sepeti ve mobil API aynı kuralı kullansın diye burada.
+    """
+    if sepet.adres_id is None and getattr(kullanici, "is_authenticated", False) \
+            and kullanici.varsayilan_adres:
+        sepet.adres = kullanici.varsayilan_adres
+        sepet.save(update_fields=["adres", "guncellendi"])
+    if sepet.adres_id is None:
+        return []
+    gunler = siradaki_teslimler(sepet.adres.hizmet_mahallesi)
+    if gunler and (sepet.teslim_takvimi_id is None
+                   or sepet.teslim_takvimi_id not in {g.pk for g in gunler}):
+        sepet.teslim_takvimi = gunler[0]
+        sepet.save(update_fields=["teslim_takvimi", "guncellendi"])
+    return gunler
+
+
+def teslimat_sec(sepet, kullanici, adres_id=None, gun_id=None):
+    """
+    Sepette adres ve teslim günü seçimi. Yalnızca üyenin kendi aktif adresi ve
+    adresin mahallesinin sipariş alınabilen günleri seçilebilir.
+    Adres değişince gün sıfırlanır: gün mahalleye bağlı.
+    Geçersiz seçimde ValidationError (web sessizce yok sayıyor, API 400 dönüyor).
+    """
+    if adres_id is not None:
+        adres = kullanici.adresler.filter(pk=adres_id, aktif=True).first()
+        if adres is None:
+            raise ValidationError("Bu adres bulunamadı.")
+        if adres.pk != sepet.adres_id:
+            sepet.adres = adres
+            sepet.teslim_takvimi = None
+    if gun_id is not None:
+        if sepet.adres_id is None:
+            raise ValidationError("Önce teslimat adresi seçin.")
+        gecerli = {g.pk: g for g in siradaki_teslimler(sepet.adres.hizmet_mahallesi)}
+        if gun_id not in gecerli:
+            raise ValidationError("Bu teslim günü seçilemez; sipariş saati dolmuş olabilir.")
+        sepet.teslim_takvimi = gecerli[gun_id]
+    sepet.save(update_fields=["adres", "teslim_takvimi", "guncellendi"])
+
+
 def kesim_bilgisi(request, sepet=None):
     """
     Kesim şeridi için: hangi mahalle, hangi teslim günü, kesim ne zaman.

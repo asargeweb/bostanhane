@@ -62,6 +62,7 @@ DJANGO_APPS = [
 
 UCUNCU_PARTI_APPS = [
     "rest_framework",
+    "rest_framework.authtoken",   # mobil uygulamanın girişi (api uygulaması)
     "storages",          # nesne depolama (R2 / B2 / S3) — aşağıdaki Medya bölümü
 ]
 
@@ -76,9 +77,23 @@ BOSTANHANE_APPS = [
     "lojistik",
     "talep",
     "bildirim",
+    "api",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + UCUNCU_PARTI_APPS + BOSTANHANE_APPS
+
+# Mobil API (`/api/v1/`). Token girişi: tek sunucu, iptali basit (token silinir).
+# Varsayılan girişli — vitrin de: teslim günü üyenin adresine bağlı, anonim vitrinin
+# anlamı yok. Tarayıcıda gezilebilir API (BrowsableAPIRenderer) bilerek yok: canlıda
+# açık bir uç demek; geliştirirken curl ya da dene_api.py yetiyor.
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.TokenAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "UNAUTHENTICATED_USER": None,
+}
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

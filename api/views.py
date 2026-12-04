@@ -1,0 +1,403 @@
+"""
+Mobil uygulamanın API'si — `/api/v1/`.
+
+**Bu dosyada iş kuralı yok.** Sepet kuralları modelde (`Sepet.ekle`, `siparise_hazir_mi`),
+sipariş verme ve iptal `siparis/islemler.py`'de, teslim onayı `siparis/teslim_onayi.py`'de,
+talep `talep/islemler.py`'de. Web ekranları da aynı işlevleri çağırıyor; burada yalnızca
+istek okunuyor ve cevap yazılıyor. Bir kural eksik gelirse buraya yazılmaz, ortak yere
+taşınır — yoksa web ile uygulama ayrışır.
+
+Hata cevabı her yerde aynı biçimde: `{"hata": "Türkçe cümle", "alanlar": {...}}`.
+Cümleler modelden geliyor ("500 g'dan az olamaz" gibi); uygulama olduğu gibi gösterir.
+"""
+
+from decimal import Decimal, InvalidOperation
+
+from django.core.exceptions import ValidationError
+from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.authtoken.models import Token
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+
+from core.models import SatisAyarlari
+from hesaplar.forms import GirisFormu, KayitFormu
+from katalog.models import Kategori
+from katalog.views import vitrindeki_kayitlar
+from siparis.islemler import OdemeAlinamadi, musteri_iptal, siparis_ver
+from siparis.models import Kanal, Sepet, SepetKalemi, Siparis
+from siparis.teslim_onayi import teslimi_onayla
+from siparis.vitrin_araclari import (aktif_magaza, siradaki_teslimler, teslimat_sec,
+                                     teslimati_tazele)
+from talep.islemler import talep_ac
+from talep.models import Talep
+
+from . import cikti
+
+
+# -- yardımcılar --------------------------------------------------------------
+def hata(mesaj, kod=status.HTTP_400_BAD_REQUEST, **ek):
+    return Response({"hata": mesaj, **ek}, status=kod)
+
+
+def dogrulama_hatasi(istisna, kod=status.HTTP_400_BAD_REQUEST):
+    return hata(" ".join(istisna.messages), kod)
+
+
+def form_hatasi(form, alan_adlari=None):
+    """Form hatalarını tek biçime çevirir; formdaki alan adlarını API'dekilere eşler."""
+    alan_adlari = alan_adlari or {}
+    alanlar = {}
+    for alan, mesajlar in form.errors.items():
+        ad = "genel" if alan == "__all__" else alan_adlari.get(alan, alan)
+        alanlar.setdefault(ad, []).extend(mesajlar)
+    ilk = next(iter(alanlar.values()))[0] if alanlar else "Bilgiler eksik ya da hatalı."
+    return hata(ilk, alanlar=alanlar)
+
+
+def miktar_oku(deger):
+    """'1,5' de '1.5' de 1.5 de olur. Okunamazsa None."""
+    if deger is None or deger == "":
+        return None
+    try:
+        return Decimal(str(deger).replace(",", "."))
+    except (InvalidOperation, ValueError):
+        return None
+
+
+def sayi_oku(deger):
+    try:
+        return int(deger)
+    except (TypeError, ValueError):
+        return None
+
+
+def evet_mi(deger):
+    return deger is True or str(deger).lower() in ("true", "1", "evet", "on")
+
+
+# -- müşterinin bağlamı -------------------------------------------------------
+class Baglam:
+    """
+    Bu üye hangi mağazadan, hangi kanaldan alışveriş yapıyor.
+
+    Kanal adresten gelir, uygulama seçmez: hizmet alanındaki üye her şeyi kuryeden
+    alır; alan dışındaki yalnızca kargoya uygun ürünleri görür (Ersin'in kararı —
+    tek kanal, tek sipariş). Adresi hiç olmayan üye vitrine `?kanal=kargo` ile
+    bakabilir; adresi olan üyede bu parametre yok sayılır.
+    """
+
+    def __init__(self, request):
+        self.kullanici = request.user
+        self.magaza = aktif_magaza(request)
+        self.ayarlar = SatisAyarlari.getir(self.magaza) if self.magaza else None
+        adres = self.kullanici.varsayilan_adres
+        if adres is not None:
+            self.kanal = Kanal.YEREL if adres.yerel_teslimat_var else Kanal.KARGO
+        else:
+            self.kanal = Kanal.KARGO if request.query_params.get("kanal") == "kargo" else Kanal.YEREL
+        self.adres = adres
+
+    @property
+    def vitrin_acik(self):
+        return self.ayarlar is not None and self.ayarlar.vitrin_gorunur_mu(self.kullanici)
+
+    def urunler(self):
+        kayitlar = vitrindeki_kayitlar(self.magaza)
+        if self.kanal == Kanal.KARGO:
+            kayitlar = kayitlar.filter(urun__kargo_satis=True)
+        return kayitlar
+
+    @property
+    def sepet_engeli(self):
+        """Sepet kurallarından önce gelen engel."""
+        if self.kanal == Kanal.KARGO:
+            # Kargo siparişinin modeli (kesim saatsiz sipariş, kargo ücreti) henüz yok.
+            return "Kargoyla sipariş henüz açılmadı. Bölgenize gelince haber vereceğiz."
+        return None
+
+
+def vitrin_kapali():
+    return hata("Vitrin şu an kapalı.", status.HTTP_403_FORBIDDEN)
+
+
+# ==========================================================================
+# B.2 — KİMLİK
+# ==========================================================================
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def giris(request):
+    form = GirisFormu(request, data={"telefon": request.data.get("telefon", ""),
+                                     "sifre": request.data.get("sifre", "")})
+    if not form.is_valid():
+        return form_hatasi(form)
+    token, _ = Token.objects.get_or_create(user=form.kullanici)
+    return Response({"token": token.key, "uye": cikti.uye_ciktisi(form.kullanici, adresler=True)})
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def kayit(request):
+    """
+    Web'deki kayıt formunun aynısı (telefon biçimi, şifre kuralları, mükerrer numara).
+    Şifre bir kez gelir: "tekrar yazın" kutusunu uygulama kendi içinde denetler.
+    KVKK aydınlatması ve kullanım koşulları iki ayrı onay; ikisi de zorunlu.
+    """
+    veri = request.data
+    sifre = veri.get("sifre", "")
+    form = KayitFormu(data={
+        "telefon": veri.get("telefon", ""),
+        "ad_soyad": veri.get("ad_soyad", ""),
+        "sifre1": sifre, "sifre2": sifre,
+        "eposta": veri.get("eposta", ""),
+        "kvkk": evet_mi(veri.get("kvkk_onayi")),
+        "kosullar": evet_mi(veri.get("kosullar_onayi")),
+        "duyuru_izni": evet_mi(veri.get("duyuru_izni")),
+    })
+    if not form.is_valid():
+        return form_hatasi(form, {"sifre1": "sifre", "sifre2": "sifre",
+                                  "kvkk": "kvkk_onayi", "kosullar": "kosullar_onayi"})
+    kullanici = form.kaydet()
+    token, _ = Token.objects.get_or_create(user=kullanici)
+    return Response({"token": token.key, "uye": cikti.uye_ciktisi(kullanici, adresler=True)},
+                    status=status.HTTP_201_CREATED)
+
+
+@api_view(["POST"])
+def cikis(request):
+    """Token silinir; telefon kaybolursa da bu yolla kapatılır."""
+    Token.objects.filter(user=request.user).delete()
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["GET"])
+def ben(request):
+    return Response(cikti.uye_ciktisi(request.user, adresler=True))
+
+
+# ==========================================================================
+# B.3 — VİTRİN
+# ==========================================================================
+@api_view(["GET"])
+def vitrin(request):
+    b = Baglam(request)
+    if not b.vitrin_acik:
+        return vitrin_kapali()
+
+    kayitlar = list(b.urunler().order_by("urun__kategori__sira", "urun__sira", "urun__ad"))
+    sayilar = {}
+    for k in kayitlar:
+        sayilar[k.urun.kategori_id] = sayilar.get(k.urun.kategori_id, 0) + 1
+    kategoriler = [{"ad": k.ad, "slug": k.slug, "urun_sayisi": sayilar[k.pk]}
+                   for k in Kategori.objects.filter(aktif=True) if k.pk in sayilar]
+    urunler = [cikti.urun_ciktisi(k, request) for k in kayitlar]
+    urunler.sort(key=lambda u: not u["stokta"])        # satıştakiler önde, soluklar sonda
+
+    teslimat = None
+    if b.kanal == Kanal.YEREL and b.adres is not None:
+        sepet = Sepet.objects.filter(uye=b.kullanici, magaza=b.magaza).first()
+        takvim = None
+        if sepet and sepet.teslim_takvimi_id and sepet.teslim_takvimi.siparis_alinabilir:
+            takvim = sepet.teslim_takvimi
+        else:
+            gunler = siradaki_teslimler(b.adres.hizmet_mahallesi, adet=1)
+            takvim = gunler[0] if gunler else None
+        teslimat = cikti.teslimat_ciktisi(takvim)
+
+    a = b.ayarlar
+    return Response({
+        "kanal": b.kanal,
+        "magaza": {"ad": b.magaza.ad, "slug": b.magaza.slug},
+        "adres_var": b.adres is not None,
+        "teslimat": teslimat,
+        "esikler": {"minimum_sepet": cikti.para(a.min_sepet_tutari),
+                    "teslimat_ucreti": cikti.para(a.teslimat_ucreti),
+                    "ucretsiz_teslimat_esigi": cikti.para(a.ucretsiz_teslimat_esigi),
+                    "provizyon_tampon_orani": str(a.provizyon_tampon_orani)},
+        "deneme_modu": a.test_modunda_mi,
+        "kategoriler": kategoriler,
+        "urunler": urunler,
+    })
+
+
+@api_view(["GET"])
+def urun(request, slug):
+    b = Baglam(request)
+    if not b.vitrin_acik:
+        return vitrin_kapali()
+    kayit = get_object_or_404(b.urunler(), urun__slug=slug)
+    return Response(cikti.urun_ciktisi(kayit, request, ayrintili=True))
+
+
+# ==========================================================================
+# B.4 — SEPET
+# ==========================================================================
+def _sepet_cevabi(request, b, sepet, kod=status.HTTP_200_OK):
+    gunler = teslimati_tazele(sepet, b.kullanici) if sepet else []
+    return Response(cikti.sepet_ciktisi(sepet, gunler, request, engel_ust=b.sepet_engeli),
+                    status=kod)
+
+
+@api_view(["GET", "PATCH"])
+def sepet(request):
+    b = Baglam(request)
+    if not b.vitrin_acik:
+        return vitrin_kapali()
+    if request.method == "GET":
+        # Boş sepet kaydı biriktirmeyelim: yoksa açılmıyor, boş cevap dönüyor.
+        return _sepet_cevabi(request, b, Sepet.objects.filter(uye=b.kullanici, magaza=b.magaza).first())
+
+    sepet_ = Sepet.objects.get_or_create(uye=b.kullanici, magaza=b.magaza)[0]
+    adres_id = request.data.get("adres_id")
+    gun_id = request.data.get("teslim_takvimi_id")
+    try:
+        teslimat_sec(sepet_, b.kullanici,
+                     adres_id=sayi_oku(adres_id) if adres_id is not None else None,
+                     gun_id=sayi_oku(gun_id) if gun_id is not None else None)
+    except ValidationError as e:
+        return dogrulama_hatasi(e)
+    return _sepet_cevabi(request, b, sepet_)
+
+
+@api_view(["POST"])
+def sepet_kalem_ekle(request):
+    b = Baglam(request)
+    if not b.vitrin_acik:
+        return vitrin_kapali()
+    # Vitrinde görünmeyen ürün (kargo müşterisine kargoya uygun olmayan dahil) eklenemez.
+    kayit = b.urunler().filter(urun__slug=request.data.get("urun_slug") or "").first()
+    if kayit is None:
+        return hata("Ürün bulunamadı.", status.HTTP_404_NOT_FOUND)
+    miktar = miktar_oku(request.data.get("miktar"))
+    if request.data.get("miktar") not in (None, "") and miktar is None:
+        return hata("Miktar okunamadı.")
+    sepet_ = Sepet.objects.get_or_create(uye=b.kullanici, magaza=b.magaza)[0]
+    try:
+        sepet_.ekle(kayit, miktar if miktar is not None else kayit.urun.satis_adimi)
+    except ValidationError as e:
+        return dogrulama_hatasi(e)
+    return _sepet_cevabi(request, b, sepet_, status.HTTP_201_CREATED)
+
+
+@api_view(["PATCH", "DELETE"])
+def sepet_kalem(request, pk):
+    b = Baglam(request)
+    if not b.vitrin_acik:
+        return vitrin_kapali()
+    kalem = get_object_or_404(SepetKalemi, pk=pk, sepet__uye=b.kullanici, sepet__magaza=b.magaza)
+    sepet_ = kalem.sepet
+    if request.method == "DELETE":
+        kalem.delete()
+        return _sepet_cevabi(request, b, sepet_)
+
+    miktar = miktar_oku(request.data.get("miktar"))
+    if miktar is None:
+        return hata("Miktar okunamadı.")
+    if miktar <= 0:                     # web'deki gibi: sıfır yazmak satırı siler
+        kalem.delete()
+        return _sepet_cevabi(request, b, sepet_)
+    kalem.miktar = miktar
+    try:
+        kalem.full_clean()
+    except ValidationError as e:
+        return dogrulama_hatasi(e)
+    kalem.save()
+    return _sepet_cevabi(request, b, sepet_)
+
+
+# ==========================================================================
+# B.5 — SİPARİŞ
+# ==========================================================================
+def _siparisim(request, numara):
+    return get_object_or_404(
+        Siparis.objects.select_related("teslim_takvimi__hizmet_mahallesi__mahalle")
+        .prefetch_related("kalemler", "talepler"),
+        numara=numara, uye=request.user)
+
+
+@api_view(["GET", "POST"])
+def siparisler(request):
+    if request.method == "GET":
+        kayitlar = (request.user.siparisler.select_related("teslim_takvimi")
+                    .prefetch_related("kalemler"))
+        return Response([cikti.siparis_ozet_ciktisi(s) for s in kayitlar])
+
+    b = Baglam(request)
+    if not b.vitrin_acik:
+        return vitrin_kapali()
+    if b.sepet_engeli:
+        return hata(b.sepet_engeli)
+    if not b.ayarlar.test_modunda_mi:
+        # Web'deki kuralın aynısı: sanal POS bağlanana kadar yalnızca deneme siparişi.
+        return hata("Ödeme sistemi henüz açılmadı; sipariş alınamıyor.",
+                    status.HTTP_403_FORBIDDEN)
+    # Mesafeli satışta yasal şart: iki metin okunup kabul edilmeden sipariş olmaz.
+    if not (evet_mi(request.data.get("on_bilgilendirme"))
+            and evet_mi(request.data.get("mesafeli_satis"))):
+        return hata("Sipariş için Ön Bilgilendirme Formu'nu okuduğunuzu ve Mesafeli Satış "
+                    "Sözleşmesi'ni kabul ettiğinizi onaylayın.")
+    sepet_ = Sepet.objects.filter(uye=b.kullanici, magaza=b.magaza).first()
+    if sepet_ is None:
+        return hata("Sepetiniz boş.")
+    teslimati_tazele(sepet_, b.kullanici)
+    try:
+        siparis, _ = siparis_ver(sepet_, b.kullanici)
+    except ValidationError as e:
+        return dogrulama_hatasi(e)
+    except OdemeAlinamadi as e:
+        # 402: uygulama "kartınız reddedildi" diye gösterir; ürünler sepette duruyor.
+        return hata(e.mesaj, status.HTTP_402_PAYMENT_REQUIRED)
+    return Response(cikti.siparis_ciktisi(_siparisim(request, siparis.numara)),
+                    status=status.HTTP_201_CREATED)
+
+
+@api_view(["GET"])
+def siparis_detay(request, numara):
+    return Response(cikti.siparis_ciktisi(_siparisim(request, numara)))
+
+
+@api_view(["POST"])
+def siparis_iptal(request, numara):
+    siparis = _siparisim(request, numara)
+    try:
+        cozum, uyari = musteri_iptal(siparis, request.user)
+    except ValidationError as e:
+        return dogrulama_hatasi(e)
+    veri = cikti.siparis_ciktisi(_siparisim(request, numara))
+    veri["uyari"] = uyari or None
+    return Response(veri)
+
+
+@api_view(["POST"])
+def teslim_onayi(request, numara):
+    siparis = _siparisim(request, numara)
+    try:
+        teslimi_onayla(siparis)
+    except ValidationError as e:
+        return dogrulama_hatasi(e)
+    return Response(cikti.siparis_ciktisi(_siparisim(request, numara)))
+
+
+@api_view(["POST"])
+def talep(request, numara):
+    """
+    "Bir sorun var". Fotoğraf bu uçtan gelmiyor (şimdilik yalnızca metin);
+    fotoğraflı talep web'den açılabiliyor.
+    """
+    siparis = _siparisim(request, numara)
+    sebep = request.data.get("sebep") or Talep.Tur.KUSURLU
+    if sebep not in Talep.Tur.values:
+        return hata("Sorun türü tanınmadı.", alanlar={"sebep": list(Talep.Tur.values)})
+    kalem = None
+    kalem_id = request.data.get("kalem_id")
+    if kalem_id not in (None, ""):
+        kalem = siparis.kalemler.filter(pk=sayi_oku(kalem_id)).first()
+        if kalem is None:
+            return hata("Bu ürün bu siparişte yok.")
+    try:
+        kayit = talep_ac(siparis, request.user, sebep, request.data.get("aciklama", ""),
+                         kalem=kalem)
+    except ValidationError as e:
+        return dogrulama_hatasi(e)
+    return Response(cikti.talep_ciktisi(kayit), status=status.HTTP_201_CREATED)

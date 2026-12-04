@@ -17,11 +17,10 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from bildirim.islemler import siparis_iptal_bildir
 from core.araclar import para_yaz
 from core.models import IlgiKaydi, Ilce, Mahalle
-from odeme.islemler import bloke_coz
 from odeme.models import siparis_ozeti
+from siparis.islemler import musteri_iptal
 from siparis.models import Siparis
 from siparis.teslim_onayi import onay_bekliyor_mu, otomatik_onaylandi_mi, teslimi_onayla
 from talep.islemler import talep_ac
@@ -362,21 +361,16 @@ def siparis_sozlesmesi(request, numara):
 @require_POST
 def siparis_iptal(request, numara):
     siparis = get_object_or_404(Siparis, numara=numara, uye=request.user)
+    # İptal → bloke çözme → iptal mesajı sırası ortak işlevde; API de onu çağırıyor.
     try:
-        siparis.iptal_et(kullanici=request.user, sebep="Müşteri iptal etti")
+        cozum, uyari = musteri_iptal(siparis, request.user)
     except ValidationError as hata:
         messages.error(request, " ".join(hata.messages))
         return redirect("siparis_detay", numara=numara)
     messages.success(request, f"{siparis.numara} numaralı sipariş iptal edildi.")
-    try:
-        cozum = bloke_coz(siparis, kullanici=request.user, sebep="Müşteri iptal etti")
-    except ValidationError as hata:
-        messages.warning(request, "Karttaki bloke çözülemedi: " + " ".join(hata.messages))
-    else:
-        if cozum is not None and cozum.basarili_mi:
-            messages.info(request, f"Kartınızdaki {para_yaz(cozum.tutar)} bloke çözüldü.")
-    # Bloke çözme denendikten sonra. Provizyon alınamayınca yapılan iptal buradan
-    # geçmiyor — o sipariş hiç "alındı" denmeden kapandı, ona iptal mesajı gitmemeli.
-    siparis_iptal_bildir(siparis)
+    if uyari:
+        messages.warning(request, uyari)
+    elif cozum is not None and cozum.basarili_mi:
+        messages.info(request, f"Kartınızdaki {para_yaz(cozum.tutar)} bloke çözüldü.")
     return redirect("siparis_detay", numara=numara)
 
