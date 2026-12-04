@@ -244,3 +244,43 @@ def siparis_ciktisi(siparis):
         "talepler": [talep_ciktisi(t) for t in siparis.talepler.all()],
     })
     return veri
+
+
+# -- kurye ----------------------------------------------------------------------
+def rota_ozet_ciktisi(takvim):
+    return {
+        "takvim_id": takvim.pk,
+        "mahalle": takvim.hizmet_mahallesi.mahalle.ad,
+        "tarih": takvim.tarih.isoformat(),
+        "sira": takvim.hizmet_mahallesi.sira,
+        "kurye": takvim.kurye.ad_soyad if takvim.kurye_id else None,
+        "bekleyen": getattr(takvim, "bekleyen", None),
+        "teslim_edilen": getattr(takvim, "teslim", None),
+        "toplanmadi": getattr(takvim, "toplanmadi", None),
+    }
+
+
+def durak_ciktisi(siparis):
+    """Kuryenin kapıda ihtiyaç duyduğu her şey. Tutar yalnızca müşteri sorarsa diye."""
+    from lojistik.islemler import ulasilamadi_mi
+    return {
+        "numara": siparis.numara,
+        "durum": siparis.durum,
+        "durum_metni": siparis.get_durum_display(),
+        "ad_soyad": siparis.teslim_ad_soyad,
+        "telefon": siparis.teslim_telefon,
+        "acik_adres": siparis.teslim_acik_adres,
+        "mahalle": siparis.teslim_mahalle,
+        "tarif": siparis.teslim_tarif,
+        "enlem": None if siparis.teslim_enlem is None else str(siparis.teslim_enlem),
+        "boylam": None if siparis.teslim_boylam is None else str(siparis.teslim_boylam),
+        "paket_sayisi": getattr(siparis, "paket", None),
+        "tutar": para(siparis.toplam),
+        "ulasilamadi": ulasilamadi_mi(siparis),
+        # Kuryenin müşteriye söyleyeceği: "domates bulunamadı, parası düşüldü".
+        "eksik_kalemler": [{"urun_adi": k.urun_adi, "birim": k.birim_adi,
+                            "siparis_miktari": miktar(k.siparis_miktari),
+                            "teslim_miktari": miktar(k.teslim_miktari),
+                            "bulunamadi": k.bulunamadi_mi}
+                           for k in siparis.eksik_kalemler],
+    }

@@ -23,4 +23,11 @@ urlpatterns = [
     path("siparisler/<str:numara>/iptal/", views.siparis_iptal, name="api_siparis_iptal"),
     path("siparisler/<str:numara>/teslim-onayi/", views.teslim_onayi, name="api_teslim_onayi"),
     path("siparisler/<str:numara>/talep/", views.talep, name="api_talep"),
+    # B.6 kurye
+    path("kurye/bugun/", views.kurye_bugun, name="api_kurye_bugun"),
+    path("kurye/rota/<int:takvim_id>/", views.kurye_rota, name="api_kurye_rota"),
+    path("kurye/rota/<int:takvim_id>/yola-cik/", views.kurye_yola_cik, name="api_kurye_yola_cik"),
+    path("kurye/teslim/<str:numara>/", views.kurye_teslim, name="api_kurye_teslim"),
+    path("kurye/teslim/<str:numara>/ulasilamadi/", views.kurye_ulasilamadi,
+         name="api_kurye_ulasilamadi"),
 ]

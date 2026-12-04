@@ -15,16 +15,20 @@ from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
 from core.models import SatisAyarlari
 from hesaplar.forms import GirisFormu, KayitFormu
+from hesaplar.models import Rol
 from katalog.models import Kategori
 from katalog.views import vitrindeki_kayitlar
+from lojistik.islemler import (bugunun_rotalari, duraklari_sirala, gorulebilen_rotalar,
+                               rota_siparisleri, teslim_kaydet, ulasilamadi_yaz, yola_cikar)
 from siparis.islemler import OdemeAlinamadi, musteri_iptal, siparis_ver
 from siparis.models import Kanal, Sepet, SepetKalemi, Siparis
 from siparis.teslim_onayi import teslimi_onayla
@@ -34,6 +38,8 @@ from talep.islemler import talep_ac
 from talep.models import Talep
 
 from . import cikti
+
+KURYE_ROLLERI = {Rol.KURYE, Rol.MAGAZA_YONETICISI}
 
 
 # -- yardımcılar --------------------------------------------------------------
@@ -401,3 +407,83 @@ def talep(request, numara):
     except ValidationError as e:
         return dogrulama_hatasi(e)
     return Response(cikti.talep_ciktisi(kayit), status=status.HTTP_201_CREATED)
+
+
+# ==========================================================================
+# B.6 — KURYE
+# ==========================================================================
+class KuryeIzni(BasePermission):
+    """Kurye ve mağaza yöneticisi; mağazaya bağlı olmalı. Üye 403 alır."""
+    message = "Bu ekran yalnızca kurye ve mağaza yöneticisi içindir."
+
+    def has_permission(self, request, view):
+        k = request.user
+        return bool(k and k.is_authenticated and k.rol in KURYE_ROLLERI and k.magaza_id)
+
+
+def _rota(request, takvim_id):
+    # Başka mağazanın ya da başka kuryeye atanmış rota 404: var olduğu bile söylenmesin.
+    return get_object_or_404(
+        gorulebilen_rotalar(request.user, request.user.magaza)
+        .select_related("hizmet_mahallesi__mahalle", "hizmet_mahallesi__magaza", "kurye"),
+        pk=takvim_id)
+
+
+def _kurye_siparisi(request, numara):
+    return get_object_or_404(
+        Siparis.objects.prefetch_related("kalemler"), numara=numara,
+        magaza=request.user.magaza,
+        teslim_takvimi__in=gorulebilen_rotalar(request.user, request.user.magaza))
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, KuryeIzni])
+def kurye_bugun(request):
+    return Response({
+        "tarih": timezone.localdate().isoformat(),
+        "rotalar": [cikti.rota_ozet_ciktisi(t)
+                    for t in bugunun_rotalari(request.user, request.user.magaza)],
+    })
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated, KuryeIzni])
+def kurye_rota(request, takvim_id):
+    takvim = _rota(request, takvim_id)
+    siparisler = list(rota_siparisleri(takvim).prefetch_related("kalemler"))
+    sirali, kaynak = duraklari_sirala(siparisler, takvim.hizmet_mahallesi.magaza)
+    return Response({
+        **cikti.rota_ozet_ciktisi(takvim),
+        "sira_kaynagi": kaynak,
+        "yola_cikacak": sum(1 for s in siparisler if s.durum == Siparis.Durum.HAZIRLANIYOR),
+        "duraklar": [cikti.durak_ciktisi(s) for s in sirali],
+    })
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated, KuryeIzni])
+def kurye_yola_cik(request, takvim_id):
+    takvim = _rota(request, takvim_id)
+    return Response({"yola_cikan": len(yola_cikar(takvim))})
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated, KuryeIzni])
+def kurye_teslim(request, numara):
+    siparis = _kurye_siparisi(request, numara)
+    try:
+        teslim_kaydet(siparis)
+    except ValidationError as e:
+        return dogrulama_hatasi(e)
+    return Response(cikti.durak_ciktisi(siparis))
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated, KuryeIzni])
+def kurye_ulasilamadi(request, numara):
+    siparis = _kurye_siparisi(request, numara)
+    try:
+        ulasilamadi_yaz(siparis, request.user)
+    except ValidationError as e:
+        return dogrulama_hatasi(e)
+    return Response(cikti.durak_ciktisi(siparis))

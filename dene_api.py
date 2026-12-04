@@ -304,6 +304,93 @@ kontrol("web: iptal + bloke çözüldü", ws.durum == Siparis.Durum.IPTAL and
         ws.odeme_islemleri.filter(tur=OdemeIslemi.Tur.BLOKE_COZ, durum=OdemeIslemi.Durum.BASARILI).exists())
 
 # ==========================================================================
+print("— kurye")
+from core.models import HizmetMahallesi, Ilce
+kurye = Kullanici.objects.filter(telefon="5550001103").first() or Kullanici.objects.create_user(
+    telefon="5550001103", password=SIFRE, ad_soyad="Api Kurye", rol=Rol.KURYE, magaza=magaza)
+kurye.rol = Rol.KURYE; kurye.magaza = magaza; kurye.is_active = True; kurye.save()
+kc2 = APIClient(); kc2.force_authenticate(user=kurye)
+kontrol("üye kurye ucuna giremez (403)", c.get("/api/v1/kurye/bugun/").status_code == 403)
+r = kc2.get("/api/v1/kurye/bugun/")
+kontrol("kurye: bugün 200", r.status_code == 200 and "rotalar" in r.json(), r.content[:200])
+
+# Başka mağaza (pasif, yalnızca bu deneme için) ve onun bir rotası.
+ikinci, _ = Magaza.objects.get_or_create(
+    slug="api-deneme-ikinci",
+    defaults={"ad": "Api Deneme İkinci", "il": magaza.il, "ilce": magaza.ilce, "aktif": False})
+ikinci_hm = HizmetMahallesi.objects.filter(magaza=ikinci).first() or HizmetMahallesi.objects.create(
+    magaza=ikinci, mahalle=alan_disi, aktif=False)
+ikinci_gun, _ = TeslimTakvimi.objects.get_or_create(
+    hizmet_mahallesi=ikinci_hm, tarih=timezone.localdate() + timedelta(days=3),
+    defaults={"kesim_zamani": timezone.now() + timedelta(days=2)})
+kontrol("başka mağazanın rotası 404", kc2.get(f"/api/v1/kurye/rota/{ikinci_gun.pk}/").status_code == 404)
+
+# Rotaya üç paketlenmiş sipariş: ikisi koordinatlı (uzak olan önce açıldı), biri koordinatsız.
+def paketli_siparis(enlem=None, boylam=None):
+    Sepet.objects.filter(uye=yerel).delete()
+    c.post("/api/v1/sepet/kalemler/", {"urun_slug": bal.urun.slug, "miktar": 2}, format="json")
+    c.patch("/api/v1/sepet/", {"teslim_takvimi_id": takvim.pk}, format="json")
+    numara = c.post("/api/v1/siparisler/", {"on_bilgilendirme": True, "mesafeli_satis": True},
+                    format="json").json()["numara"]
+    s = Siparis.objects.get(numara=numara)
+    Siparis.objects.filter(pk=s.pk).update(durum=Siparis.Durum.HAZIRLANIYOR,
+                                          teslim_enlem=enlem, teslim_boylam=boylam)
+    return s.numara
+takvim.siparisler.exclude(durum=Siparis.Durum.IPTAL).update(durum=Siparis.Durum.IPTAL)
+uzak = paketli_siparis(Decimal("37.700000"), Decimal("31.800000"))
+konumsuz = paketli_siparis()
+yakin = paketli_siparis(Decimal("37.680000"), Decimal("31.720000"))
+magaza.enlem, magaza.boylam = Decimal("37.677000"), Decimal("31.725000"); magaza.save()
+
+r = kc2.get(f"/api/v1/kurye/rota/{takvim.pk}/")
+rota = r.json()
+kontrol("rota 200", r.status_code == 200, r.content[:200])
+kontrol("sira_kaynagi dolu ('koordinat')", rota.get("sira_kaynagi") == "koordinat", rota.get("sira_kaynagi"))
+sira = [d["numara"] for d in rota["duraklar"]]
+kontrol("yakın durak önce, uzak sonra, koordinatsız en sonda", sira == [yakin, uzak, konumsuz], sira)
+d0 = rota["duraklar"][0]
+kontrol("durakta ad, telefon, adres, paket sayısı, tutar",
+        all(d0.get(a) not in (None, "") for a in ("ad_soyad", "telefon", "acik_adres", "tutar"))
+        and d0["paket_sayisi"] == 1, d0)
+kontrol("yola çıkacak 3", rota["yola_cikacak"] == 3, rota["yola_cikacak"])
+
+atanmis = Kullanici.objects.filter(telefon="5550001104").first() or Kullanici.objects.create_user(
+    telefon="5550001104", password=SIFRE, ad_soyad="Api Kurye İki", rol=Rol.KURYE, magaza=magaza)
+takvim.kurye = atanmis; takvim.save(update_fields=["kurye"])
+kontrol("başka kuryeye atanmış rota 404", kc2.get(f"/api/v1/kurye/rota/{takvim.pk}/").status_code == 404)
+takvim.kurye = None; takvim.save(update_fields=["kurye"])
+
+bildirim_once = Bildirim.objects.count()
+r = kc2.post(f"/api/v1/kurye/rota/{takvim.pk}/yola-cik/")
+kontrol("yola çık: 3 sipariş", r.status_code == 200 and r.json()["yola_cikan"] == 3, r.content[:200])
+kontrol("yola çıkış bildirimleri gitti", Bildirim.objects.count() >= bildirim_once + 3)
+r = kc2.post(f"/api/v1/kurye/teslim/{konumsuz}/ulasilamadi/")
+kontrol("ulaşılamadı: sipariş yolda kalıyor, işaretli",
+        r.status_code == 200 and r.json()["durum"] == "yolda" and r.json()["ulasilamadi"], r.content[:200])
+r = kc2.post(f"/api/v1/kurye/teslim/{yakin}/")
+kontrol("teslim 200, durum teslim edildi", r.status_code == 200 and r.json()["durum"] == "teslim_edildi",
+        r.content[:200])
+kontrol("teslim edilmiş siparişe ikinci teslim 400", kc2.post(f"/api/v1/kurye/teslim/{yakin}/").status_code == 400)
+kontrol("üye müşteri tarafında teslim edildi görüyor",
+        c.get(f"/api/v1/siparisler/{yakin}/").json()["adimlar"][-1]["tamam"])
+sira = [d["numara"] for d in kc2.get(f"/api/v1/kurye/rota/{takvim.pk}/").json()["duraklar"]]
+kontrol("teslim edilen durak en sona", sira[-1] == yakin, sira)
+
+# Web kurye ekranı da aynı ortak işlevlerden geçiyor (lojistik/islemler.py).
+wk = Client(); wk.login(telefon=kurye.telefon, password=SIFRE)
+kontrol("web kurye: bugün ve rota açılıyor",
+        wk.get(reverse("kurye")).status_code == 200
+        and wk.get(reverse("kurye_rota", args=[takvim.pk])).status_code == 200)
+r = wk.post(reverse("kurye_ulasilamadi", args=[uzak]))
+kontrol("web kurye: ulaşılamadı yazıldı", "ulaşılamadı" in Siparis.objects.get(numara=uzak).ic_not)
+r = wk.post(reverse("kurye_teslim_et", args=[uzak]))
+kontrol("web kurye: teslim edildi",
+        Siparis.objects.get(numara=uzak).durum == Siparis.Durum.TESLIM_EDILDI)
+r = wk.post(reverse("kurye_teslim_et", args=[uzak]))
+kontrol("web kurye: ikinci teslim reddi teslim ekranına döner",
+        r.status_code == 302 and reverse("kurye_teslim", args=[uzak]) in r["Location"])
+
+# ==========================================================================
 print("— genel")
 cikti = StringIO()
 call_command("makemigrations", "--check", "--dry-run", stdout=cikti)
