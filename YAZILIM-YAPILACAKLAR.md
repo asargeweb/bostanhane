@@ -62,6 +62,12 @@ Sağlayıcı (iyzico / PayTR) seçilince. Model ve akış hazır; yazılacak tek
 `PROVA.md` hazır bekliyor. Sistemi bugüne kadar hiçbir insan uçtan uca kullanmadı — ben ve
 CC kod yazarak test ettik. İlk gerçek müşteride ekranı ilk kez görmek kötü olur.
 
+### A6. Giriş denemesine hız sınırı · SUNUCU + CC · küçük · gerçek satıştan önce
+Sıra önemli: önce SUNUCU gerçek istemci adresini geçirsin (`X-Forwarded-For`, Django'da
+güvenilir vekil ayarı), ancak ondan sonra web ve API giriş ucuna sınır konsun. Sebebi:
+vekil arkasında herkes aynı adresten görünüyorsa adrese göre sınır, tek kişinin yanlış
+şifresiyle herkesi kilitler. Vitrin test modundayken acil değil (Ersin, 04.12).
+
 ---
 
 ## B — Pilot dönmeye başlayınca lazım olacaklar
