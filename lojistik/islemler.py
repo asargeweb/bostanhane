@@ -7,6 +7,7 @@ yazmamak için buraya taşındı. Web kurye ekranı da API de bu işlevleri ça�
 """
 
 import math
+import secrets
 
 from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
@@ -67,12 +68,27 @@ def yola_cikar(takvim):
     return yola_cikanlar
 
 
-def teslim_kaydet(siparis):
-    """Kapıda teslim. Teslime açık değilse ValidationError."""
+def teslim_kaydet(siparis, teslim_kodu=None):
+    """
+    Kapıda teslim. Teslime açık değilse ya da gelen kod tutmuyorsa ValidationError.
+
+    Kod zorunlu değil. Gelmezse teslim yine kaydedilir; müşteri onayı ya da 24 saatlik
+    otomatik onay beklenir. Gelir ve tutarsa müşteri kapıda kodunu okutmuş demektir:
+    teslim o anda kesinleşir (`onay_zamani` yazılır), otomatik onay ona dokunmaz.
+    """
     if siparis.durum not in TESLIM_EDILECEK:
         raise ValidationError(f"Bu sipariş teslime açık değil ({siparis.get_durum_display()}).")
+    kodla = teslim_kodu not in (None, "")
+    if kodla and not (siparis.teslim_kodu
+                      and secrets.compare_digest(str(teslim_kodu), siparis.teslim_kodu)):
+        # Tutmayan kodla teslim kaydedilmez: yanlış kapı ya da yanlış paket olabilir.
+        raise ValidationError("Teslim kodu bu siparişe ait değil.")
     # Durum ve teslim zamanı birlikte modelde ayarlanıyor; otomatik onay süresi buna bağlı.
     siparis.teslim_edildi_isaretle()
+    if kodla:
+        siparis.kodla_onaylandi = True
+        siparis.onay_zamani = siparis.teslim_zamani
+        siparis.save(update_fields=["kodla_onaylandi", "onay_zamani", "guncellendi"])
     teslim_edildi_bildir(siparis)
     return siparis
 

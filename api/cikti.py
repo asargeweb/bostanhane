@@ -66,6 +66,9 @@ def uye_ciktisi(kullanici, adresler=False):
     return veri
 
 
+# Kod teslim edilene kadar gösterilir; teslimden ya da iptalden sonra işe yaramaz.
+KODLU_DURUMLAR = {"alindi", "kesildi", "hazirlaniyor", "yolda"}
+
 GUN_ADLARI = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 
 
@@ -242,6 +245,10 @@ def siparis_ciktisi(siparis):
         "talep_acilabilir": acilabilir,
         "talep_engeli": talep_engeli or None,
         "talepler": [talep_ciktisi(t) for t in siparis.talepler.all()],
+        # Yalnızca müşterinin kendi detayında: kurye çıktısında bilerek yok, yoksa
+        # kurye kodu kendisi okutup teslimi kesinleştirebilirdi.
+        "teslim_kodu": siparis.teslim_kodu if siparis.durum in KODLU_DURUMLAR else None,
+        "kodla_onaylandi": siparis.kodla_onaylandi,
     })
     return veri
 

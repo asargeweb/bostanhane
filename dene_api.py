@@ -351,6 +351,8 @@ kontrol("başka mağazanın rotası 404", kc2.get(f"/api/v1/kurye/rota/{ikinci_g
 
 # Rotaya üç paketlenmiş sipariş: ikisi koordinatlı (uzak olan önce açıldı), biri koordinatsız.
 def paketli_siparis(enlem=None, boylam=None):
+    # Betik eski siparişleri doğrudan "iptal" işaretliyor (stok geri dönmüyor); stok bitmesin.
+    satisa_ac(bal.urun.slug, "320.00", stok=10)
     Sepet.objects.filter(uye=yerel).delete()
     c.post("/api/v1/sepet/kalemler/", {"urun_slug": bal.urun.slug, "miktar": 2}, format="json")
     c.patch("/api/v1/sepet/", {"teslim_takvimi_id": takvim.pk}, format="json")
@@ -413,6 +415,41 @@ kontrol("web kurye: teslim edildi",
 r = wk.post(reverse("kurye_teslim_et", args=[uzak]))
 kontrol("web kurye: ikinci teslim reddi teslim ekranına döner",
         r.status_code == 302 and reverse("kurye_teslim", args=[uzak]) in r["Location"])
+
+# ==========================================================================
+print("— teslim kodu")
+from siparis.teslim_onayi import otomatik_onaylanacaklar
+takvim.siparisler.exclude(durum__in=[Siparis.Durum.IPTAL, Siparis.Durum.TESLIM_EDILDI]) \
+    .update(durum=Siparis.Durum.IPTAL)
+kodlu = paketli_siparis()
+kodsuz = paketli_siparis()
+yanlisli = paketli_siparis()
+d = c.get(f"/api/v1/siparisler/{kodlu}/").json()
+kontrol("müşteri detayında teslim kodu var", d["teslim_kodu"] and len(d["teslim_kodu"]) == 16, d["teslim_kodu"])
+kontrol("kurye durağında teslim kodu YOK",
+        all("teslim_kodu" not in x for x in kc2.get(f"/api/v1/kurye/rota/{takvim.pk}/").json()["duraklar"]))
+kontrol("her siparişin kodu farklı",
+        len({Siparis.objects.get(numara=n).teslim_kodu for n in (kodlu, kodsuz, yanlisli)}) == 3)
+kc2.post(f"/api/v1/kurye/rota/{takvim.pk}/yola-cik/")
+r = kc2.post(f"/api/v1/kurye/teslim/{yanlisli}/", {"teslim_kodu": d["teslim_kodu"]}, format="json")
+kontrol("başka siparişin koduyla teslim 400", r.status_code == 400, r.content[:200])
+kontrol("yanlış kodda sipariş hâlâ yolda", Siparis.objects.get(numara=yanlisli).durum == Siparis.Durum.YOLDA)
+r = kc2.post(f"/api/v1/kurye/teslim/{kodlu}/", {"teslim_kodu": d["teslim_kodu"]}, format="json")
+kontrol("doğru kodla teslim: kodla_onaylandi true", r.status_code == 200 and r.json()["kodla_onaylandi"],
+        r.content[:200])
+sk = Siparis.objects.get(numara=kodlu)
+kontrol("kodla teslimde onay o anda yazıldı", sk.onay_zamani is not None and sk.kodla_onaylandi)
+r = kc2.post(f"/api/v1/kurye/teslim/{kodsuz}/", {}, format="json")
+ss = Siparis.objects.get(numara=kodsuz)
+kontrol("kodsuz teslim yine çalışıyor, onay bekliyor",
+        r.status_code == 200 and ss.durum == Siparis.Durum.TESLIM_EDILDI
+        and not ss.kodla_onaylandi and ss.onay_zamani is None)
+gelecek = timezone.now() + timedelta(days=3)
+adaylar = {s.numara for s in otomatik_onaylanacaklar(simdi=gelecek)}
+kontrol("otomatik onay kodsuz siparişi alıyor, kodla onaylananı almıyor",
+        kodsuz in adaylar and kodlu not in adaylar, (kodsuz in adaylar, kodlu in adaylar))
+kontrol("teslimden sonra müşteri detayında kod gizli",
+        c.get(f"/api/v1/siparisler/{kodlu}/").json()["teslim_kodu"] is None)
 
 # ==========================================================================
 print("— genel")

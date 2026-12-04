@@ -386,6 +386,16 @@ class Siparis(ZamanDamgali):
         "deneme siparişi", default=False,
         help_text="Vitrin test modundayken verilen sipariş. Raporlarda sayılmaz.")
 
+    # Kapıda okutulan kod (uygulama QR olarak çizer). Sipariş kesinleşince (provizyon
+    # alınınca) üretilir. null=True: eski siparişlerin kodu yok; boş metin ("") verseydik
+    # birden fazla kodsuz sipariş "benzersiz" kuralına takılırdı, NULL takılmıyor.
+    teslim_kodu = models.CharField("teslim kodu", max_length=32, unique=True,
+                                   null=True, blank=True, editable=False)
+    kodla_onaylandi = models.BooleanField(
+        "kodla onaylandı", default=False,
+        help_text="Kurye kapıda müşterinin kodunu okuttu: teslim o anda kesinleşti, "
+                  "24 saatlik otomatik onay beklenmedi.")
+
     kesildi_zamani = models.DateTimeField("kesim zamanı", null=True, blank=True)
     hazirlandi_zamani = models.DateTimeField("hazırlanma zamanı", null=True, blank=True)
     teslim_zamani = models.DateTimeField("teslim zamanı", null=True, blank=True)

@@ -9,11 +9,15 @@ sonra iptal mesajı) tek yerde dursun — "web'de böyle, uygulamada şöyle" ha
 İşlevler mesaj kutusu ya da HTTP bilmiyor; sonucu döndürüyor, ekranı çağıran kuruyor.
 """
 
+import secrets
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from bildirim.islemler import siparis_alindi_bildir, siparis_iptal_bildir
 from odeme.islemler import bloke_coz, provizyon_al
+
+from .models import Siparis
 
 
 class OdemeAlinamadi(Exception):
@@ -26,6 +30,14 @@ class OdemeAlinamadi(Exception):
         super().__init__(mesaj)
         self.mesaj = mesaj
         self.siparis = siparis
+
+
+def teslim_kodu_uret():
+    """Tahmin edilemeyen kısa kod (16 karakter). Çakışma neredeyse imkânsız ama denetleniyor."""
+    while True:
+        kod = secrets.token_urlsafe(12)
+        if not Siparis.objects.filter(teslim_kodu=kod).exists():
+            return kod
 
 
 def siparis_ver(sepet, kullanici):
@@ -51,6 +63,11 @@ def siparis_ver(sepet, kullanici):
         siparis.iptal_et(kullanici=kullanici, sebep=f"Provizyon alınamadı: {hata}")
         sepete_geri_koy(sepet, siparis)
         raise OdemeAlinamadi(hata, siparis)
+
+    # Kod sipariş kesinleşince, yani bloke alındıktan sonra: provizyonu reddedilen
+    # siparişin kapıda okutulacak bir kodu olmamalı.
+    siparis.teslim_kodu = teslim_kodu_uret()
+    siparis.save(update_fields=["teslim_kodu", "guncellendi"])
 
     # Provizyondan sonra: bloke alınamayan sipariş iptal ediliyor, ona "alındı" denmemeli.
     transaction.on_commit(lambda: siparis_alindi_bildir(siparis))

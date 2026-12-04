@@ -474,10 +474,12 @@ def kurye_yola_cik(request, takvim_id):
 def kurye_teslim(request, numara):
     siparis = _kurye_siparisi(request, numara)
     try:
-        teslim_kaydet(siparis)
+        teslim_kaydet(siparis, teslim_kodu=request.data.get("teslim_kodu"))
     except ValidationError as e:
         return dogrulama_hatasi(e)
-    return Response(cikti.durak_ciktisi(siparis))
+    veri = cikti.durak_ciktisi(siparis)
+    veri["kodla_onaylandi"] = siparis.kodla_onaylandi
+    return Response(veri)
 
 
 @api_view(["POST"])
