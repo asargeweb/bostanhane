@@ -452,6 +452,41 @@ kontrol("teslimden sonra müşteri detayında kod gizli",
         c.get(f"/api/v1/siparisler/{kodlu}/").json()["teslim_kodu"] is None)
 
 # ==========================================================================
+print("— mühür (paket)")
+import re
+from siparis.models import Paket
+depocu = Kullanici.objects.filter(telefon="5550001105").first() or Kullanici.objects.create_user(
+    telefon="5550001105", password=SIFRE, ad_soyad="Api Depocu", rol=Rol.PAKETLEME, magaza=magaza)
+depocu.rol = Rol.PAKETLEME; depocu.magaza = magaza; depocu.is_active = True; depocu.save()
+wd = Client(); wd.login(telefon=depocu.telefon, password=SIFRE)
+
+def tartilmis(numara):
+    s = Siparis.objects.get(numara=numara)
+    for k in s.kalemler.all():
+        k.teslim_miktari = k.siparis_miktari
+        k.save(update_fields=["teslim_miktari"])
+    Siparis.objects.filter(pk=s.pk).update(durum=Siparis.Durum.KESILDI)
+    return numara
+
+p1 = tartilmis(paketli_siparis())
+p2 = tartilmis(paketli_siparis())
+wd.post(reverse("depo_hazir", args=[p1]))
+wd.post(reverse("depo_hazir", args=[p2]))
+m1 = list(Paket.objects.filter(siparis__numara=p1).values_list("muhur_no", flat=True))
+m2 = list(Paket.objects.filter(siparis__numara=p2).values_list("muhur_no", flat=True))
+kontrol("hazır deyince bir mühür üretildi", len(m1) == 1 and len(m2) == 1, (m1, m2))
+kontrol("mühür biçimi BH-0000", all(re.fullmatch(r"BH-\d{4,}", m) for m in m1 + m2), m1 + m2)
+kontrol("numara mağaza içinde artıyor", int(m2[0][3:]) == int(m1[0][3:]) + 1, (m1, m2))
+Siparis.objects.filter(numara=p1).update(durum=Siparis.Durum.KESILDI)
+wd.post(reverse("depo_hazir", args=[p1]))
+kontrol("ikinci kez hazır: yeni mühür açılmadı", Paket.objects.filter(siparis__numara=p1).count() == 1)
+Siparis.objects.filter(numara=p1).update(durum=Siparis.Durum.HAZIRLANIYOR)
+durak = next(d for d in kc2.get(f"/api/v1/kurye/rota/{takvim.pk}/").json()["duraklar"] if d["numara"] == p1)
+kontrol("kurye durağında mühür no", durak["paketler"] == [{"muhur_no": m1[0]}], durak.get("paketler"))
+kontrol("müşteri detayında mühür no",
+        c.get(f"/api/v1/siparisler/{p1}/").json()["paketler"] == [{"muhur_no": m1[0]}])
+
+# ==========================================================================
 print("— genel")
 cikti = StringIO()
 call_command("makemigrations", "--check", "--dry-run", stdout=cikti)

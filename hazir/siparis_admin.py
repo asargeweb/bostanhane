@@ -22,7 +22,7 @@ from django.utils.safestring import mark_safe
 from core.admin_araclar import MagazaKisitliAdmin
 from core.araclar import para_yaz as para   # 42,90 ₺ — tek biçimleyici, core/araclar.py'de
 
-from .models import Sepet, SepetKalemi, Siparis, SiparisKalemi
+from .models import Paket, Sepet, SepetKalemi, Siparis, SiparisKalemi
 
 
 # ==========================================================================
@@ -138,6 +138,19 @@ class SiparisKalemiSatiri(admin.TabularInline):
         return False
 
 
+class PaketSatiri(admin.TabularInline):
+    """Mühür numaraları depoda üretilir; panelde yalnızca görünür."""
+    model = Paket
+    extra = 0
+    can_delete = False
+    fields = ("muhur_no", "olusturuldu")
+    readonly_fields = ("muhur_no", "olusturuldu")
+    verbose_name_plural = "paketler (mühür)"
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 @admin.register(Siparis)
 class SiparisAdmin(MagazaKisitliAdmin, admin.ModelAdmin):
     magaza_yolu = "magaza"
@@ -150,7 +163,7 @@ class SiparisAdmin(MagazaKisitliAdmin, admin.ModelAdmin):
     list_select_related = ("uye", "magaza", "teslim_takvimi",
                            "teslim_takvimi__hizmet_mahallesi__mahalle")
     date_hierarchy = "olusturuldu"
-    inlines = [SiparisKalemiSatiri]
+    inlines = [SiparisKalemiSatiri, PaketSatiri]
     readonly_fields = ("numara", "uye", "magaza", "teslim_takvimi", "kanal",
                        "ara_toplam", "teslimat_ucreti", "toplam", "provizyon_tutari",
                        "test_siparisi", "ozet_kutusu",

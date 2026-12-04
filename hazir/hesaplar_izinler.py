@@ -42,6 +42,7 @@ MAGAZA_YONETICISI = {
     "katalog.stokhareketi": SADECE_GOR,       # defter; hareket Ürünler listesinden girilir
     "siparis.siparis": ["view", "change"],    # sipariş müşteriden gelir, silinmez — iptal edilir
     "siparis.sipariskalemi": ["view", "change"],  # tartım burada girilir
+    "siparis.paket": SADECE_GOR,              # mühür numarası depoda üretilir, elle girilmez
     "siparis.sepet": SADECE_GOR,              # terk edilen sepeti görmek için, okunur
     "siparis.sepetkalemi": SADECE_GOR,
     # Ödeme defteri yalnızca okunur — para hareketi panelden elle yazılmaz.
@@ -75,6 +76,7 @@ PAKETLEME = {
     "hesaplar.adres": SADECE_GOR,
     "siparis.siparis": ["view", "change"],        # durumu "hazırlandı"ya çeker
     "siparis.sipariskalemi": ["view", "change"],  # tartım asıl onun işi
+    "siparis.paket": SADECE_GOR,                  # mühür "hazır" derken üretiliyor
 }
 
 KURYE = {
@@ -85,6 +87,7 @@ KURYE = {
     "hesaplar.adres": SADECE_GOR,
     "siparis.siparis": ["view", "change"],        # teslim kaydı
     "siparis.sipariskalemi": SADECE_GOR,         # kurye tartmaz, görür
+    "siparis.paket": SADECE_GOR,                 # kapıda mühür numarasını gösterir
 }
 
 

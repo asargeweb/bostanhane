@@ -636,6 +636,67 @@ class SiparisKalemi(ZamanDamgali):
 
 
 # ==========================================================================
+# PAKET VE MÜHÜR
+# ==========================================================================
+class Paket(ZamanDamgali):
+    """
+    Kapıya giden mühürlü paket. Sipariş başına (kalem başına değil): kurye ve müşteri
+    "BH-4471 numaralı mühür sağlam mı" diye pakete bakar.
+
+    Depo siparişi "hazır" derken üretilir; şimdilik sipariş başına bir paket.
+    Numara mağaza başına artar (`BH-` + en az 4 hane). Benzersizlik mağaza+numara
+    çiftinde: ikinci mağaza açıldığında iki mağazanın da BH-0001'i olabilsin.
+    """
+
+    siparis = models.ForeignKey(Siparis, on_delete=models.CASCADE,
+                                related_name="paketler", verbose_name="sipariş")
+    magaza = models.ForeignKey(Magaza, on_delete=models.PROTECT,
+                               related_name="paketler", verbose_name="mağaza")
+    muhur_no = models.CharField("mühür no", max_length=20, editable=False)
+
+    class Meta:
+        verbose_name = "paket"
+        verbose_name_plural = "paketler"
+        ordering = ["siparis", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["magaza", "muhur_no"], name="magaza_basina_tek_muhur"),
+        ]
+
+    def __str__(self):
+        return f"{self.muhur_no} — {self.siparis.numara}"
+
+    @classmethod
+    def sonraki_numara(cls, magaza):
+        sirasi = 0
+        for no in cls.objects.filter(magaza=magaza).values_list("muhur_no", flat=True):
+            rakam = no.rsplit("-", 1)[-1]
+            if rakam.isdigit():
+                sirasi = max(sirasi, int(rakam))
+        return f"BH-{sirasi + 1:04d}"
+
+
+def paketleri_uret(siparis, adet=1):
+    """
+    Siparişin paketlerini üretir; zaten varsa yenisini açmaz (hazır iki kez basılırsa
+    ikinci mühür çıkmasın). İki tezgâh aynı anda numara alırsa veritabanı kuralı
+    çakışmayı yakalar, yeni numarayla yeniden denenir.
+    """
+    from django.db import IntegrityError
+    var = list(siparis.paketler.all())
+    for _ in range(adet - len(var)):
+        for _deneme in range(5):
+            try:
+                with transaction.atomic():
+                    var.append(Paket.objects.create(
+                        siparis=siparis, magaza=siparis.magaza,
+                        muhur_no=Paket.sonraki_numara(siparis.magaza)))
+                break
+            except IntegrityError:
+                continue
+    return var
+
+
+# ==========================================================================
 # ALIM LİSTESİ
 # ==========================================================================
 def alim_listesi(magaza, tarih):

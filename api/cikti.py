@@ -201,6 +201,11 @@ def kalem_ciktisi(kalem):
     }
 
 
+def paket_ciktisi(siparis):
+    """Mühürlü paketler: kurye ve müşteri kapıda "mühür sağlam mı" diye bakar."""
+    return [{"muhur_no": p.muhur_no} for p in siparis.paketler.all()]
+
+
 def talep_ciktisi(talep):
     return {
         "id": talep.pk,
@@ -249,6 +254,7 @@ def siparis_ciktisi(siparis):
         # kurye kodu kendisi okutup teslimi kesinleştirebilirdi.
         "teslim_kodu": siparis.teslim_kodu if siparis.durum in KODLU_DURUMLAR else None,
         "kodla_onaylandi": siparis.kodla_onaylandi,
+        "paketler": paket_ciktisi(siparis),
     })
     return veri
 
@@ -285,6 +291,7 @@ def durak_ciktisi(siparis):
         "tutar": para(siparis.toplam),
         "ulasilamadi": ulasilamadi_mi(siparis),
         # Kuryenin müşteriye söyleyeceği: "domates bulunamadı, parası düşüldü".
+        "paketler": paket_ciktisi(siparis),
         "eksik_kalemler": [{"urun_adi": k.urun_adi, "birim": k.birim_adi,
                             "siparis_miktari": miktar(k.siparis_miktari),
                             "teslim_miktari": miktar(k.teslim_miktari),

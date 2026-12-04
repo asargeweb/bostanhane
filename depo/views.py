@@ -24,7 +24,7 @@ from core.models import TeslimTakvimi
 from hesaplar.erisim import personel_gerekli
 from hesaplar.models import Rol
 from odeme.islemler import cekim_yap
-from siparis.models import Siparis, SiparisKalemi, gunu_kes
+from siparis.models import Siparis, SiparisKalemi, gunu_kes, paketleri_uret
 
 DEPO_ROLLERI = {Rol.PAKETLEME, Rol.MAGAZA_YONETICISI}
 
@@ -192,7 +192,10 @@ def hazir(request, numara):
     siparis.durum = Siparis.Durum.HAZIRLANIYOR
     siparis.hazirlandi_zamani = timezone.now()
     siparis.save(update_fields=["durum", "hazirlandi_zamani", "guncellendi"])
-    messages.success(request, f"{siparis.numara} hazır. Kesin tutar: {para_yaz(siparis.toplam)}")
+    # Mühür numarası: şimdilik sipariş başına bir paket (etiket basımı sonra gelecek).
+    paketler = paketleri_uret(siparis)
+    messages.success(request, f"{siparis.numara} hazır. Kesin tutar: {para_yaz(siparis.toplam)} · "
+                              f"mühür {', '.join(p.muhur_no for p in paketler)}")
     # Bulunamayan yoksa mesaj gitmiyor; birden çoksa tek mesajda toplanıyor.
     urun_bulunamadi_bildir(siparis)
 
