@@ -7,7 +7,8 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.bostanhane.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -16,7 +17,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.bostanhane.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -26,6 +28,17 @@
       "expo-secure-store",
       "expo-font"
     ],
-    "scheme": "bostanhane"
+    "scheme": "bostanhane",
+    "owner": "myasweb",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "abfc10e3-c33f-402e-9496-e5da47a9837c"
+      }
+    }
   }
 }
