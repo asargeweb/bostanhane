@@ -15,7 +15,10 @@ function Yigin() {
       {/* Girişsiz kişi yalnızca giriş ekranını, girişli kişi geri kalanı görür. */}
       <Stack.Protected guard={!girisli}>
         <Stack.Screen name="giris" />
+        <Stack.Screen name="kayit" />
       </Stack.Protected>
+      {/* "Mahallemize gelin" hem girişsiz hem girişli açılır. */}
+      <Stack.Screen name="mahallem" />
       <Stack.Protected guard={girisli}>
         <Stack.Screen name="(sekmeler)" />
         <Stack.Screen name="urun/[slug]" />

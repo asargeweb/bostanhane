@@ -3,9 +3,10 @@
 
 import { useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView,
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView,
   StyleSheet, Text, TextInput, View,
 } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { ApiHatasi } from '../api/istemci';
@@ -13,11 +14,9 @@ import { logoDikeyNegatif } from '../bilesenler/logoSvg';
 import { useOturum } from '../bilesenler/oturum';
 import { DOKUNMA, kose, renk, yazi } from '../tema';
 
-// Üyelik ve "mahalleme gelin" şimdilik sitede; uygulama ekranları sonra gelecek.
-const SITE = 'https://www.bostanhane.com';
-
 export default function Giris() {
   const { girisYap } = useOturum();
+  const router = useRouter();
   const alt = useSafeAreaInsets().bottom;
   const [telefon, setTelefon] = useState('');
   const [sifre, setSifre] = useState('');
@@ -94,7 +93,7 @@ export default function Giris() {
               : <Text style={s.dugmeYazi}>Giriş yap</Text>}
           </Pressable>
 
-          <Pressable style={s.baglanti} onPress={() => Linking.openURL(`${SITE}/kayit/`)}>
+          <Pressable style={s.baglanti} onPress={() => router.push('/kayit')}>
             <Text style={s.baglantiYazi}>
               Hesabınız yok mu? <Text style={s.vurgu}>Üye olun</Text>
             </Text>
@@ -102,7 +101,7 @@ export default function Giris() {
 
           <View style={s.ayrac} />
 
-          <Pressable style={s.baglanti} onPress={() => Linking.openURL(`${SITE}/mahalleme-gelin/`)}>
+          <Pressable style={s.baglanti} onPress={() => router.push('/mahallem')}>
             <Text style={s.baglantiYazi}>
               Mahallenize henüz gelmiyor muyuz? <Text style={s.vurgu}>Mahallenizi yazın</Text>
             </Text>

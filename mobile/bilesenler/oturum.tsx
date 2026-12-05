@@ -3,13 +3,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api, oturumDusunce, tokenOku, tokenSil, tokenYaz } from '../api/istemci';
-import type { Uye } from '../api/turler';
+import type { KayitBilgisi, Uye } from '../api/turler';
 
 type Oturum = {
   hazir: boolean;           // token kasadan okundu mu (okunana kadar ekran seçilmez)
   girisli: boolean;
   uye: Uye | null;
   girisYap: (telefon: string, sifre: string) => Promise<void>;
+  kayitOl: (bilgi: KayitBilgisi) => Promise<void>;
   cikisYap: () => Promise<void>;
 };
 
@@ -40,6 +41,14 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
     setGirisli(true);
   }, []);
 
+  // Kayıt da token döndürüyor: üye ayrıca giriş yapmadan doğrudan vitrine geçer.
+  const kayitOl = useCallback(async (bilgi: KayitBilgisi) => {
+    const cevap = await api.kayit(bilgi);
+    await tokenYaz(cevap.token);
+    setUye(cevap.uye);
+    setGirisli(true);
+  }, []);
+
   const cikisYap = useCallback(async () => {
     try {
       await api.cikis();
@@ -51,8 +60,8 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
     setGirisli(false);
   }, []);
 
-  const deger = useMemo(() => ({ hazir, girisli, uye, girisYap, cikisYap }),
-    [hazir, girisli, uye, girisYap, cikisYap]);
+  const deger = useMemo(() => ({ hazir, girisli, uye, girisYap, kayitOl, cikisYap }),
+    [hazir, girisli, uye, girisYap, kayitOl, cikisYap]);
   return <OturumBaglami.Provider value={deger}>{children}</OturumBaglami.Provider>;
 }
 

@@ -141,3 +141,39 @@ export type Siparis = SiparisOzet & {
   paketler: { muhur_no: string }[];
   uyari?: string | null;
 };
+
+export type Secenek = { id: number; ad: string };
+
+export type Cografya = { iller?: Secenek[]; ilceler?: Secenek[]; mahalleler?: Secenek[] };
+
+export type HizmetAlani = {
+  kanal: 'yerel' | 'kargo';
+  yerel_teslimat: boolean;
+  mahalle: { id: number; ad: string; ilce: string; il: string };
+  teslim_gunleri: string | null;
+  siradaki_teslimat: Teslimat | null;
+  kargo: { acik: boolean; not: string } | null;
+};
+
+export type KayitBilgisi = {
+  telefon: string;
+  ad_soyad: string;
+  sifre: string;
+  eposta: string;
+  kvkk_onayi: boolean;
+  kosullar_onayi: boolean;
+  duyuru_izni: boolean;
+};
+
+export type MahalleTalebi = {
+  il: number;
+  ilce: number;
+  mahalle: number | null;
+  mahalle_adi: string;
+  ad_soyad: string;
+  telefon: string;
+  eposta: string;
+  kvkk_onayi: boolean;
+};
+
+export type MahalleTalebiCevabi = { sonuc: 'alindi' | 'zaten_var' | 'zaten_geliyoruz'; mesaj: string };

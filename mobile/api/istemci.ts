@@ -2,7 +2,9 @@
 // AsyncStorage şifresiz olduğu için kullanılmıyor.
 
 import * as SecureStore from 'expo-secure-store';
-import type { GirisCevabi, Uye, Sepet, Siparis, SiparisOzet, UrunDetay, Vitrin } from './turler';
+import type {
+  Cografya, GirisCevabi, HizmetAlani, KayitBilgisi, MahalleTalebi, MahalleTalebiCevabi, Uye, Sepet, Siparis, SiparisOzet, UrunDetay, Vitrin,
+} from './turler';
 
 // www. ile: çıplak alan adı yönlendirmesi yolu atıyor (/api/v1/... ana sayfaya düşüyor).
 const VARSAYILAN = 'https://www.bostanhane.com/api/v1/';
@@ -67,6 +69,12 @@ export const api = {
   giris: (telefon: string, sifre: string) =>
     istek<GirisCevabi>('giris/', { yontem: 'POST', govde: { telefon, sifre } }),
   cikis: () => istek<void>('cikis/', { yontem: 'POST' }),
+  kayit: (bilgi: KayitBilgisi) => istek<GirisCevabi>('kayit/', { yontem: 'POST', govde: bilgi }),
+  cografya: (secim: { il?: number; ilce?: number } = {}) =>
+    istek<Cografya>(`cografya/${secim.ilce ? `?ilce=${secim.ilce}` : secim.il ? `?il=${secim.il}` : ''}`),
+  hizmetAlani: (mahalle: number) => istek<HizmetAlani>(`hizmet-alani/?mahalle=${mahalle}`),
+  mahalleTalebi: (talep: MahalleTalebi) =>
+    istek<MahalleTalebiCevabi>('mahalle-talebi/', { yontem: 'POST', govde: talep }),
   ben: () => istek<Uye>('ben/'),
   vitrin: () => istek<Vitrin>('vitrin/'),
   sepet: () => istek<Sepet>('sepet/'),

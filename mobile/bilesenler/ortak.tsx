@@ -80,6 +80,19 @@ export function UstCubuk({ baslik }: { baslik: string }) {
   );
 }
 
+/** Modal ekranın üstü: başlık + kapat (geri oku yerine; modal yığına girmiyor). */
+export function UstCubukKapat({ baslik, kapat }: { baslik: string; kapat: () => void }) {
+  const ust = useSafeAreaInsets().top;
+  return (
+    <View style={[s.ustCubuk, { paddingTop: ust + 4 }]}>
+      <Pressable style={s.geri} onPress={kapat} accessibilityLabel="Kapat">
+        <Geri renk={renk.bostan} />
+      </Pressable>
+      <Text style={s.ustBaslik} numberOfLines={1}>{baslik}</Text>
+    </View>
+  );
+}
+
 export function OnayKutusu({ secili, onPress, children }: { secili: boolean; onPress: () => void; children: ReactNode }) {
   return (
     <Pressable style={s.onaySatir} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: secili }}>
