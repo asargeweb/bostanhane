@@ -487,6 +487,49 @@ kontrol("müşteri detayında mühür no",
         c.get(f"/api/v1/siparisler/{p1}/").json()["paketler"] == [{"muhur_no": m1[0]}])
 
 # ==========================================================================
+print("— coğrafya ve mahalle talebi (girişsiz)")
+from core.models import IlgiKaydi
+g = APIClient()
+r = g.get("/api/v1/cografya/")
+iller = r.json().get("iller", [])
+konya = next((i for i in iller if i["ad"] == "Konya"), None)
+kontrol("iller girişsiz 200, Konya listede", r.status_code == 200 and konya is not None, r.content[:200])
+r = g.get(f"/api/v1/cografya/?il={konya['id']}")
+bey = next((i for i in r.json()["ilceler"] if i["ad"] == "Beyşehir"), None)
+kontrol("Konya ilçeleri, Beyşehir var", bey is not None)
+r = g.get(f"/api/v1/cografya/?ilce={bey['id']}")
+mahs = r.json()["mahalleler"]
+kontrol("Beyşehir mahalleleri 70", len(mahs) == 70, len(mahs))
+talep_veri = {"il": konya["id"], "ilce": alan_disi.ilce_id, "mahalle": alan_disi.pk,
+              "ad_soyad": "Talep Denemesi", "telefon": "5550001199", "kvkk_onayi": True}
+IlgiKaydi.objects.filter(telefon="5550001199").delete()
+r = g.post("/api/v1/mahalle-talebi/", {**talep_veri, "kvkk_onayi": False}, format="json")
+kontrol("aydınlatma onayı yoksa 400", r.status_code == 400 and "kvkk_onayi" in r.json().get("alanlar", {}), r.content[:300])
+r = g.post("/api/v1/mahalle-talebi/", talep_veri, format="json")
+kontrol("alan dışı mahalle talebi 201 alindi", r.status_code == 201 and r.json()["sonuc"] == "alindi", r.content[:300])
+r = g.post("/api/v1/mahalle-talebi/", talep_veri, format="json")
+kontrol("aynı talep ikinci kez: yeni kayıt yok", r.status_code == 200 and r.json()["sonuc"] == "zaten_var"
+        and IlgiKaydi.objects.filter(telefon="5550001199").count() == 1)
+r = g.post("/api/v1/mahalle-talebi/", {**talep_veri, "ilce": hizmet.mahalle.ilce_id,
+                                         "mahalle": hizmet.mahalle_id}, format="json")
+kontrol("hizmet alanındaki mahalle: zaten geliyoruz, kayıt yok", r.json().get("sonuc") == "zaten_geliyoruz"
+        and IlgiKaydi.objects.filter(telefon="5550001199").count() == 1, r.content[:300])
+kontrol("kaynak 'mobil uygulama'", IlgiKaydi.objects.get(telefon="5550001199").kaynak == "mobil uygulama")
+IlgiKaydi.objects.filter(telefon="5550001199").delete()
+# Web sayfası aynı ortak işlevi çağırıyor: davranışı değişmedi mi
+from django.test import Client
+w = Client()
+web_veri = {**talep_veri, "kvkk": "on"}
+r = w.post("/mahalleme-gelin/", web_veri)
+kontrol("web: talep kaydı açıldı, sayfaya dönüyor", r.status_code == 302 and r.url.endswith("/mahalleme-gelin/")
+        and IlgiKaydi.objects.filter(telefon="5550001199", kaynak="mahalleme gelin sayfası").count() == 1, r)
+w.post("/mahalleme-gelin/", web_veri)
+kontrol("web: ikinci kez yeni kayıt yok", IlgiKaydi.objects.filter(telefon="5550001199").count() == 1)
+r = w.post("/mahalleme-gelin/", {**web_veri, "ilce": hizmet.mahalle.ilce_id, "mahalle": hizmet.mahalle_id})
+kontrol("web: hizmet alanındaki mahalle vitrine yönlenir", r.status_code == 302 and "mahalleme" not in r.url, r)
+IlgiKaydi.objects.filter(telefon="5550001199").delete()
+
+# ==========================================================================
 print("— genel")
 cikti = StringIO()
 call_command("makemigrations", "--check", "--dry-run", stdout=cikti)

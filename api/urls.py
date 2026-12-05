@@ -25,6 +25,9 @@ urlpatterns = [
     path("siparisler/<str:numara>/talep/", views.talep, name="api_talep"),
     # B.7 hizmet alanı (girişsiz)
     path("hizmet-alani/", views.hizmet_alani, name="api_hizmet_alani"),
+    # kayıt ve mahalle talebi (girişsiz)
+    path("cografya/", views.cografya, name="api_cografya"),
+    path("mahalle-talebi/", views.mahalle_talebi, name="api_mahalle_talebi"),
     # B.6 kurye
     path("kurye/bugun/", views.kurye_bugun, name="api_kurye_bugun"),
     path("kurye/rota/<int:takvim_id>/", views.kurye_rota, name="api_kurye_rota"),

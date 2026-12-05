@@ -22,8 +22,9 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
-from core.models import Mahalle, SatisAyarlari
-from hesaplar.forms import GirisFormu, KayitFormu
+from core.models import Il, Ilce, Mahalle, SatisAyarlari
+from hesaplar.forms import GirisFormu, KayitFormu, MahallemeGelinFormu
+from hesaplar.islemler import mahalle_talebi_kaydet
 from hesaplar.models import Rol
 from katalog.models import Kategori
 from katalog.views import vitrindeki_kayitlar
@@ -537,3 +538,50 @@ def hizmet_alani(request):
         "siradaki_teslimat": cikti.teslimat_ciktisi(siradaki[0]) if siradaki else None,
         "kargo": None if yerel else KARGO_BILGISI,
     })
+
+
+# ==========================================================================
+# Kayıt ve mahalle talebi için coğrafya (girişsiz)
+# ==========================================================================
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def cografya(request):
+    """
+    Uygulamadaki il → ilçe → mahalle seçimi. Tek uç, adım adım:
+    `?` → iller · `?il=` → o ilin ilçeleri · `?ilce=` → o ilçenin mahalleleri.
+    Yalnızca ilçesi yüklü iller listelenir (web'deki mahalle talebi formuyla aynı kural).
+    Mahallesi yüklü olmayan ilçede liste boş döner; uygulama adı yazdırır.
+    """
+    il, ilce = sayi_oku(request.query_params.get("il")), sayi_oku(request.query_params.get("ilce"))
+    if ilce is not None:
+        kayitlar = Mahalle.objects.filter(ilce_id=ilce).order_by("ad")
+        return Response({"mahalleler": [{"id": m.pk, "ad": m.ad} for m in kayitlar]})
+    if il is not None:
+        kayitlar = Ilce.objects.filter(il_id=il).order_by("ad")
+        return Response({"ilceler": [{"id": i.pk, "ad": i.ad} for i in kayitlar]})
+    kayitlar = Il.objects.filter(ilceler__isnull=False).distinct().order_by("ad")
+    return Response({"iller": [{"id": i.pk, "ad": i.ad} for i in kayitlar]})
+
+
+@api_view(["POST"])
+@permission_classes([AllowAny])
+def mahalle_talebi(request):
+    """
+    "Mahallemize de gelin". Web'deki formun aynısı (MahallemeGelinFormu): aydınlatma
+    onayı zorunlu, mahalle listesi yüklü ilçede seçim, değilse ad. Kural
+    hesaplar/islemler.py'de; giriş yapmış üyenin talebi üyeye bağlanır.
+    """
+    veri = request.data
+    form = MahallemeGelinFormu(data={
+        "il": veri.get("il", ""), "ilce": veri.get("ilce", ""),
+        "mahalle": veri.get("mahalle", "") or "", "mahalle_adi": veri.get("mahalle_adi", ""),
+        "ad_soyad": veri.get("ad_soyad", ""), "telefon": veri.get("telefon", ""),
+        "eposta": veri.get("eposta", ""), "kvkk": evet_mi(veri.get("kvkk_onayi")),
+    })
+    if not form.is_valid():
+        return form_hatasi(form, {"kvkk": "kvkk_onayi"})
+    # Girişsiz istekte request.user None (DRF ayarı: UNAUTHENTICATED_USER yok).
+    uye = request.user if getattr(request.user, "is_authenticated", False) else None
+    sonuc, mesaj = mahalle_talebi_kaydet(form.cleaned_data, uye=uye, kaynak="mobil uygulama")
+    return Response({"sonuc": sonuc, "mesaj": mesaj},
+                    status=status.HTTP_201_CREATED if sonuc == "alindi" else status.HTTP_200_OK)
