@@ -6,6 +6,8 @@ export type Uye = {
   ad_soyad: string;
   eposta: string;
   rol: string;
+  duyuru_izni: boolean;
+  uye_tarihi: string;        // "2026-12-05"
   adresler?: Adres[];
 };
 

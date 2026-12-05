@@ -98,6 +98,8 @@ export const api = {
   mahalleTalebi: (talep: MahalleTalebi) =>
     istek<MahalleTalebiCevabi>('mahalle-talebi/', { yontem: 'POST', govde: talep }),
   ben: () => istek<Uye>('ben/'),
+  benGuncelle: (bilgi: { ad_soyad?: string; eposta?: string }) =>
+    istek<Uye>('ben/', { yontem: 'PATCH', govde: bilgi }),
   sifreDegistir: (eski_sifre: string, yeni_sifre: string) =>
     istek<{ mesaj: string }>('sifre/', { yontem: 'POST', govde: { eski_sifre, yeni_sifre } }),
   adresler: () => istek<{ adresler: Adres[] }>('adresler/'),

@@ -150,3 +150,31 @@ export function Ileri({ boyut = 20, renk = '#000' }: Ozellik) {
     </Svg>
   );
 }
+
+// -- Hesabım satırları -----------------------------------------------------------
+export function Konum({ boyut = 22, renk = '#000' }: Ozellik) {
+  return (
+    <Svg width={boyut} height={boyut} viewBox="0 0 24 24">
+      <Path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0113 0C18.5 14.8 12 21 12 21z" {...cizgi(renk)} />
+      <Circle cx={12} cy={9.8} r={2.4} {...cizgi(renk)} />
+    </Svg>
+  );
+}
+
+export function Kilit({ boyut = 22, renk = '#000' }: Ozellik) {
+  return (
+    <Svg width={boyut} height={boyut} viewBox="0 0 24 24">
+      <Rect x={5} y={10.5} width={14} height={10} rx={2} {...cizgi(renk)} />
+      <Path d="M8 10.5V7.5a4 4 0 018 0v3" {...cizgi(renk)} />
+    </Svg>
+  );
+}
+
+export function Ev({ boyut = 22, renk = '#000' }: Ozellik) {
+  return (
+    <Svg width={boyut} height={boyut} viewBox="0 0 24 24">
+      <Path d="M3.5 11L12 4l8.5 7" {...cizgi(renk)} />
+      <Path d="M6 9.5V20h12V9.5M10 20v-5h4v5" {...cizgi(renk)} />
+    </Svg>
+  );
+}

@@ -30,6 +30,7 @@ function Yigin() {
         <Stack.Screen name="adresler" />
         <Stack.Screen name="adres/[id]" />
         <Stack.Screen name="sifre" />
+        <Stack.Screen name="bilgilerim" />
       </Stack.Protected>
       {/* "Mahallemize gelin" hem girişsiz hem girişli açılır. */}
       <Stack.Screen name="mahallem" />
