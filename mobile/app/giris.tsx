@@ -3,7 +3,7 @@
 
 import { useRef, useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView,
+  ActivityIndicator, Pressable, ScrollView,
   StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import type { TextInputInstance } from 'react-native';
@@ -12,12 +12,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
 import { ApiHatasi } from '../api/istemci';
 import { logoDikeyNegatif } from '../bilesenler/logoSvg';
+import { useKlavyeKaydirma } from '../bilesenler/form';
 import { useOturum } from '../bilesenler/oturum';
 import { DOKUNMA, kose, renk, yazi } from '../tema';
 
 export default function Giris() {
   const { girisYap } = useOturum();
   const router = useRouter();
+  const klavye = useKlavyeKaydirma();
   const alt = useSafeAreaInsets().bottom;
   const [telefon, setTelefon] = useState('');
   const [sifre, setSifre] = useState('');
@@ -41,10 +43,9 @@ export default function Giris() {
   }
 
   return (
-    <KeyboardAvoidingView style={s.zemin} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      {/* Klavye: Android'de app.json "resize"; iOS'ta kaydırma alanı klavye kadar uzar. */}
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
+    <View style={s.zemin}>
+      {/* Klavye: bilesenler/form.tsx → useKlavyeKaydirma (Android 15 kenardan kenara çizimde de çalışır). */}
+      <ScrollView {...klavye.ozellikler} contentContainerStyle={{ flexGrow: 1, paddingBottom: klavye.bosluk }}>
         <View style={s.ust}>
           <SvgXml xml={logoDikeyNegatif} width={176} height={120} />
           <Text style={s.slogan}>Mahallenizin manavı, teslim gününde kapınızda</Text>
@@ -57,7 +58,7 @@ export default function Giris() {
           <Text style={s.etiket}>Telefon</Text>
           <View style={s.kutu}>
             <Text style={s.onek}>+90</Text>
-            <TextInput
+            <TextInput onFocus={klavye.odakliyiGoster}
               style={s.girdi}
               value={telefon}
               onChangeText={(t) => setTelefon(t.replace(/\D/g, '').replace(/^0/, '').slice(0, 10))}
@@ -75,7 +76,7 @@ export default function Giris() {
 
           <Text style={s.etiket}>Şifre</Text>
           <View style={s.kutu}>
-            <TextInput
+            <TextInput onFocus={klavye.odakliyiGoster}
               ref={sifreKutusu}
               style={s.girdi}
               value={sifre}
@@ -116,7 +117,7 @@ export default function Giris() {
           </Pressable>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

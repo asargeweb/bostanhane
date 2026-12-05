@@ -1,33 +1,98 @@
-// Girdili her ekranın ortak iskeleti ve kutusu. Klavye davranışı tek yerde (talimat 05.12-4 §1):
-// - Android'de app.json `softwareKeyboardLayoutMode: "resize"`: ekran küçülür, kaydırma doğal çalışır.
-// - iOS'ta `automaticallyAdjustKeyboardInsets`: kaydırma alanı klavye kadar uzar.
-// - `keyboardShouldPersistTaps="handled"`: klavye açıkken düğmeye ilk dokunuşta basılır;
-//   boş alana dokununca klavye kapanır.
-// - Odaklanan kutu görünür alana kaydırılır, altında en az 16px kalır (ALT_PAY).
+// Girdili her ekranın ortak iskeleti ve kutusu. Klavye davranışı tek yerde.
+//
+// Neden kendi hesabımız (talimat 05.12-5 A): Android 15'te uygulama kenardan kenara (edge-to-edge)
+// çiziliyor; o modda pencere klavye için küçülmüyor, `adjustResize` ve KeyboardAvoidingView
+// hiçbir şey yapmıyor. Öykünücüde (Android 15) görüldü: kutu klavyenin altında kalıyordu.
+// Klavyenin üst kenarını RN'in kendi `keyboardDidShow` olayından okuyup:
+//   1. kaydırma alanının altına klavye kadar boşluk ekliyoruz (en alttaki kutu da yukarı çıkabilsin),
+//   2. odaklı kutuyu klavyenin ALT_PAY px üstüne kaydırıyoruz,
+//   3. klavye kapanınca boşluk kalkıyor, ekran eski yerine dönüyor.
+// iOS'ta `automaticallyAdjustKeyboardInsets` aynı işi kendisi yapıyor; orada bu hesap çalışmaz.
+// `keyboardShouldPersistTaps="handled"`: klavye açıkken düğmeye ilk dokunuşta basılır;
+// boş alana dokununca klavye kapanır.
 
-import { forwardRef, useRef } from 'react';
+import { createContext, forwardRef, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import type { ScrollViewProps, TextInputInstance, TextInputProps } from 'react-native';
+import { Dimensions, Keyboard, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { ScrollViewInstance, ScrollViewProps, TextInputInstance, TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { kose, renk, yazi } from '../tema';
 
-const ALT_PAY = 24;
+const ALT_PAY = 28;
+const ANDROID = Platform.OS === 'android';
+
+// Girdi odaklanınca (klavye zaten açıkken kutudan kutuya geçişte) iskelete haber verir.
+const OdakBildir = createContext<() => void>(() => {});
+
+/**
+ * Klavye açıkken odaklı kutuyu görünür tutan kaydırma alanı (yalnız Android'de hesap yapar).
+ * Girdi'yi kullanmayan ekranlar da `useKlavyeKaydirma()` ile aynı davranışı alabilir.
+ */
+export function useKlavyeKaydirma() {
+  const kaydirma = useRef<ScrollViewInstance>(null);
+  const konum = useRef(0);
+  const klavyeUstu = useRef<number | null>(null);
+  const [bosluk, setBosluk] = useState(0);
+
+  const odakliyiGoster = useCallback(() => {
+    if (!ANDROID || klavyeUstu.current == null) return;
+    const kutu = TextInput.State.currentlyFocusedInput() as unknown as TextInputInstance | null;
+    if (!kutu || !kaydirma.current) return;
+    // Boşluk eklendikten sonraki çizimi bekle; yoksa kaydırma alanı henüz yeterince uzun değil.
+    requestAnimationFrame(() => {
+      kutu.measureInWindow((_x, y, _g, h) => {
+        const sinir = (klavyeUstu.current ?? 0) - ALT_PAY;
+        const tasan = y + h - sinir;
+        if (tasan > 0) kaydirma.current?.scrollTo({ y: konum.current + tasan, animated: true });
+        else if (y < 80) kaydirma.current?.scrollTo({ y: Math.max(0, konum.current + y - 96), animated: true });
+      });
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!ANDROID) return;
+    const ac = Keyboard.addListener('keyboardDidShow', (e) => {
+      const ekran = Dimensions.get('screen').height;
+      // screenY klavyenin üst kenarı (ekran koordinatı, kenardan kenara çizimde pencereyle aynı).
+      klavyeUstu.current = e.endCoordinates.screenY || ekran - e.endCoordinates.height;
+      setBosluk(ekran - klavyeUstu.current);
+      setTimeout(odakliyiGoster, 30);
+    });
+    const kapa = Keyboard.addListener('keyboardDidHide', () => {
+      klavyeUstu.current = null;
+      setBosluk(0);
+    });
+    return () => { ac.remove(); kapa.remove(); };
+  }, [odakliyiGoster]);
+
+  return {
+    bosluk,
+    odakliyiGoster,
+    ozellikler: {
+      ref: kaydirma,
+      keyboardShouldPersistTaps: 'handled' as const,
+      keyboardDismissMode: 'none' as const, // kaydırınca kapanmasın: Kaydet'e klavye açıkken ulaşılsın
+      automaticallyAdjustKeyboardInsets: true,
+      scrollEventThrottle: 16,
+      onScroll: (e: { nativeEvent: { contentOffset: { y: number } } }) => { konum.current = e.nativeEvent.contentOffset.y; },
+    },
+  };
+}
 
 export function FormKaydirma({ children, padding = 16, ...kalan }: ScrollViewProps & { children: ReactNode; padding?: number }) {
   const alt = useSafeAreaInsets().bottom;
+  const k = useKlavyeKaydirma();
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <OdakBildir.Provider value={k.odakliyiGoster}>
       <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        automaticallyAdjustKeyboardInsets
+        style={{ flex: 1 }}
+        {...k.ozellikler}
         {...kalan}
-        contentContainerStyle={[{ padding, paddingBottom: 32 + alt }, kalan.contentContainerStyle]}
+        contentContainerStyle={[{ padding, paddingBottom: 32 + Math.max(alt, k.bosluk) }, kalan.contentContainerStyle]}
       >
         {children}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </OdakBildir.Provider>
   );
 }
 
@@ -35,8 +100,9 @@ type GirdiOzellik = TextInputProps & { etiket?: string; hata?: string[]; onek?: 
 
 /** Etiketli kutu. `onSubmitEditing` ile sıradaki kutuya geçilir; son kutuda returnKeyType="done". */
 export const Girdi = forwardRef<TextInputInstance, GirdiOzellik>(function Girdi(
-  { etiket, hata, onek, ipucu, style, ...kalan }, ref,
+  { etiket, hata, onek, ipucu, style, onFocus, ...kalan }, ref,
 ) {
+  const odakBildir = useContext(OdakBildir);
   const kutu = (
     <TextInput
       ref={ref}
@@ -44,6 +110,7 @@ export const Girdi = forwardRef<TextInputInstance, GirdiOzellik>(function Girdi(
       returnKeyType={kalan.returnKeyType ?? 'next'}
       submitBehavior={kalan.returnKeyType === 'done' ? 'blurAndSubmit' : 'submit'}
       {...kalan}
+      onFocus={(e) => { onFocus?.(e); odakBildir(); }}
       style={onek ? [st.ici, style] : [st.girdi, style]}
     />
   );
