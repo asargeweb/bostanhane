@@ -19,7 +19,7 @@ from .models import Kategori, MagazaUrun
 
 # Görsel yüklenene kadar kartta kategoriye göre bir simge duruyor.
 KATEGORI_SIMGELERI = {
-    "sebze": "🥬", "yesillik": "🌿", "meyve": "🍎", "yumurta": "🥚",
+    "sebze": "🥬", "yesillik": "🌿", "meyve": "🍎", "yumurta": "🥚", "gunluk-urun": "🥚",
     "bakliyat-ve-kuru-gida": "🫘", "yoresel-urun": "🍯",
 }
 

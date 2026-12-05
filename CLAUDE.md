@@ -264,8 +264,9 @@ tükenip site sessizce sipariş almayı kesmişti — artık her çalışmada "u
 uygulaması. Tasarımlar bitti: dokuz ekran, yedi müşteri + iki kurye + kod okutma.
 
 **Ürün yelpazesi (3 Aralık kararı):** ürünler kendi depomuzdan çıkıyor, "pazardan alım"
-ifadesi kullanılmıyor. Taze ürün teslim sabahı hazırlanır. Dört kategori: günlük
-(süt, yumurta) · sebze & meyve · yöresel paketli · kuruyemiş. Kuruyemiş ve dayanıklı
+ifadesi kullanılmıyor. Taze ürün teslim sabahı hazırlanır. Altı kategori (veritabanındaki,
+5 Aralık kararı): Sebze · Yeşillik · Meyve · **Günlük ürün** (süt, yumurta; eski adı
+"Yumurta", slug `gunluk-urun`) · Bakliyat ve kuru gıda · Yöresel ürün. Kuruyemiş ve dayanıklı
 ürünler **kargoyla** her ile gidiyor; hizmet alanındaki müşteri her şeyi kuryeden alır,
 kargo ücreti ödemez. Süt ve yumurta mahallenin kendi gününde geliyor, ayrı günlük rota yok.
 
