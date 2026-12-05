@@ -2,11 +2,13 @@
 // AsyncStorage şifresiz olduğu için kullanılmıyor.
 
 import * as SecureStore from 'expo-secure-store';
-import type { GirisCevabi, Sepet, Vitrin } from './turler';
+import type { GirisCevabi, Uye, Sepet, Siparis, SiparisOzet, UrunDetay, Vitrin } from './turler';
 
 // www. ile: çıplak alan adı yönlendirmesi yolu atıyor (/api/v1/... ana sayfaya düşüyor).
 const VARSAYILAN = 'https://www.bostanhane.com/api/v1/';
 const TEMEL = (process.env.EXPO_PUBLIC_API_URL || VARSAYILAN).replace(/\/?$/, '/');
+// Sitedeki sayfalar (yasal metinler, adres ekleme) API adresinden türetilir.
+export const SITE = TEMEL.replace(/api\/v1\/$/, '');
 const TOKEN_ANAHTARI = 'bostanhane_token';
 
 export class ApiHatasi extends Error {
@@ -65,6 +67,24 @@ export const api = {
   giris: (telefon: string, sifre: string) =>
     istek<GirisCevabi>('giris/', { yontem: 'POST', govde: { telefon, sifre } }),
   cikis: () => istek<void>('cikis/', { yontem: 'POST' }),
+  ben: () => istek<Uye>('ben/'),
   vitrin: () => istek<Vitrin>('vitrin/'),
   sepet: () => istek<Sepet>('sepet/'),
+  urun: (slug: string) => istek<UrunDetay>(`urunler/${encodeURIComponent(slug)}/`),
+  sepeteEkle: (urun_slug: string, miktar: string) =>
+    istek<Sepet>('sepet/kalemler/', { yontem: 'POST', govde: { urun_slug, miktar } }),
+  kalemMiktar: (id: number, miktar: string) =>
+    istek<Sepet>(`sepet/kalemler/${id}/`, { yontem: 'PATCH', govde: { miktar } }),
+  kalemSil: (id: number) => istek<Sepet>(`sepet/kalemler/${id}/`, { yontem: 'DELETE' }),
+  teslimatSec: (secim: { adres_id?: number; teslim_takvimi_id?: number }) =>
+    istek<Sepet>('sepet/', { yontem: 'PATCH', govde: secim }),
+  siparisVer: () => istek<Siparis>('siparisler/', {
+    yontem: 'POST', govde: { on_bilgilendirme: true, mesafeli_satis: true },
+  }),
+  siparisler: () => istek<SiparisOzet[]>('siparisler/'),
+  siparis: (numara: string) => istek<Siparis>(`siparisler/${encodeURIComponent(numara)}/`),
+  siparisIptal: (numara: string) =>
+    istek<Siparis>(`siparisler/${encodeURIComponent(numara)}/iptal/`, { yontem: 'POST' }),
+  teslimOnayi: (numara: string) =>
+    istek<Siparis>(`siparisler/${encodeURIComponent(numara)}/teslim-onayi/`, { yontem: 'POST' }),
 };

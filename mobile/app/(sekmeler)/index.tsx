@@ -9,19 +9,10 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, ApiHatasi } from '../../api/istemci';
 import type { Sepet, Teslimat, Urun, Vitrin } from '../../api/turler';
-import { Ara, Findik, Kavanoz, Kutu, Sut, Yaprak } from '../../bilesenler/ikonlar';
+import { Ara } from '../../bilesenler/ikonlar';
+import { KategoriIkonu, Rozet } from '../../bilesenler/ortak';
 import { DOKUNMA, kose, renk, yazi } from '../../tema';
 import { buyukHarf, paraYaz, sureYaz, tarihYaz } from '../../yardimci';
-
-// Ürün görseli henüz yok (nesne deposu kurulmadı): kategoriye göre çizgi ikon.
-function KategoriIkonu({ slug, boyut = 28 }: { slug: string; boyut?: number }) {
-  const r = renk.bostan;
-  if (/yumurta|sut|gunluk/.test(slug)) return <Sut boyut={boyut} renk={r} />;
-  if (/sebze|meyve|yesillik/.test(slug)) return <Yaprak boyut={boyut} renk={r} />;
-  if (/yoresel|bal|recel/.test(slug)) return <Kavanoz boyut={boyut} renk={r} />;
-  if (/kuruyemis|bakliyat|kuru/.test(slug)) return <Findik boyut={boyut} renk={r} />;
-  return <Kutu boyut={boyut} renk={r} />;
-}
 
 // -- kesim şeridi ------------------------------------------------------------------
 function KesimSeridi({ teslimat, alinan }: { teslimat: Teslimat; alinan: number }) {
@@ -61,16 +52,8 @@ function UrunKarti({ urun, onPress }: { urun: Urun; onPress: () => void }) {
         <KategoriIkonu slug={urun.kategori.slug} boyut={40} />
       </View>
       <View style={s.rozetler}>
-        {urun.taze_mi && urun.tazelik_metni ? (
-          <View style={[s.rozet, { backgroundColor: renk.yesilZemin }]}>
-            <Text style={[s.rozetYazi, { color: renk.bostan }]}>{urun.tazelik_metni}</Text>
-          </View>
-        ) : null}
-        {urun.kargoya_uygun ? (
-          <View style={[s.rozet, { backgroundColor: renk.sariZemin }]}>
-            <Text style={[s.rozetYazi, { color: renk.harman }]}>KARGOYA UYGUN</Text>
-          </View>
-        ) : null}
+        {urun.taze_mi && urun.tazelik_metni ? <Rozet tur="taze" yazi={urun.tazelik_metni} /> : null}
+        {urun.kargoya_uygun ? <Rozet tur="kargo" yazi="KARGOYA UYGUN" /> : null}
       </View>
       <Text style={s.urunAd} numberOfLines={2}>{urun.ad}</Text>
       <Text style={s.urunFiyat}>
@@ -91,7 +74,7 @@ function Iskelet() {
     <View style={{ padding: 16 }}>
       {kutu(76)}
       {kutu(28, '60%')}
-      <View style={s.izgara}>{[0, 1, 2, 3].map((i) => <View key={i} style={s.yarim}>{kutu(72)}</View>)}</View>
+      <View style={s.izgara}>{[0, 1, 2, 3, 4, 5].map((i) => <View key={i} style={s.yarim}>{kutu(64)}</View>)}</View>
       <View style={s.izgara}>{[0, 1, 2, 3].map((i) => <View key={i} style={s.yarim}>{kutu(190)}</View>)}</View>
     </View>
   );
@@ -290,8 +273,6 @@ const s = StyleSheet.create({
     height: 96, borderRadius: 10, backgroundColor: renk.yesilZemin, alignItems: 'center', justifyContent: 'center',
   },
   rozetler: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8, gap: 4 },
-  rozet: { borderRadius: kose.hap, paddingHorizontal: 8, paddingVertical: 3 },
-  rozetYazi: { fontFamily: yazi.govdeKalin, fontSize: 10.5 },
   urunAd: { fontFamily: yazi.govdeKalin, fontSize: 15, color: renk.koyu, marginTop: 6 },
   urunFiyat: { fontFamily: yazi.baslik, fontSize: 16, color: renk.bostan, marginTop: 4 },
   urunBirim: { fontFamily: yazi.govde, fontSize: 13, color: renk.gri },

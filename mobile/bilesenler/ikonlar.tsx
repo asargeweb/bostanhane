@@ -101,3 +101,52 @@ export function Kutu({ boyut = 28, renk = '#000' }: Ozellik) {
     </Svg>
   );
 }
+
+// -- ekran içi küçük ikonlar ------------------------------------------------------
+export function Geri({ boyut = 24, renk = '#000' }: Ozellik) {
+  return (
+    <Svg width={boyut} height={boyut} viewBox="0 0 24 24">
+      <Path d="M15 5l-7 7 7 7" {...cizgi(renk)} />
+    </Svg>
+  );
+}
+
+export function Arti({ boyut = 20, renk = '#000' }: Ozellik) {
+  return (
+    <Svg width={boyut} height={boyut} viewBox="0 0 24 24">
+      <Path d="M12 5v14M5 12h14" {...cizgi(renk)} />
+    </Svg>
+  );
+}
+
+export function Eksi({ boyut = 20, renk = '#000' }: Ozellik) {
+  return (
+    <Svg width={boyut} height={boyut} viewBox="0 0 24 24">
+      <Path d="M5 12h14" {...cizgi(renk)} />
+    </Svg>
+  );
+}
+
+export function Cop({ boyut = 20, renk = '#000' }: Ozellik) {
+  return (
+    <Svg width={boyut} height={boyut} viewBox="0 0 24 24">
+      <Path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" {...cizgi(renk)} />
+    </Svg>
+  );
+}
+
+export function Tik({ boyut = 18, renk = '#000' }: Ozellik) {
+  return (
+    <Svg width={boyut} height={boyut} viewBox="0 0 24 24">
+      <Path d="M5 12.5l4.5 4.5L19 7.5" {...cizgi(renk)} />
+    </Svg>
+  );
+}
+
+export function Ileri({ boyut = 20, renk = '#000' }: Ozellik) {
+  return (
+    <Svg width={boyut} height={boyut} viewBox="0 0 24 24">
+      <Path d="M9 5l7 7-7 7" {...cizgi(renk)} />
+    </Svg>
+  );
+}

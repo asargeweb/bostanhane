@@ -33,3 +33,26 @@ export function tarihYaz(isoTarih: string, gunAdi?: string): string {
 export function buyukHarf(metin: string): string {
   return metin.toLocaleUpperCase('tr-TR');
 }
+
+/** Sunucunun "1.500" gibi miktar metnini sayıya çevirir. */
+export function sayi(metin: string | null | undefined): number {
+  const n = Number(metin ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Sunucuya giden miktar: üç hane, nokta ile ("1.500"). Kayan nokta artığı temizlenir. */
+export function miktarGonder(n: number): string {
+  return n.toFixed(3);
+}
+
+/**
+ * Miktar yazımı: tartılı kilogramda 1'in altı gram ("500 g"), üstü virgüllü ("1,5 kg");
+ * adetli üründe tam sayı ("3 adet").
+ */
+export function miktarYaz(n: number, birimKisa: string, tartili: boolean): string {
+  const birim = birimKisa || '';
+  if (tartili && birim.toLowerCase() === 'kg' && n < 1) return `${Math.round(n * 1000)} g`;
+  const yuvarlak = Math.round(n * 1000) / 1000;
+  const metin = Number.isInteger(yuvarlak) ? String(yuvarlak) : String(yuvarlak).replace('.', ',');
+  return `${metin} ${birim}`.trim();
+}

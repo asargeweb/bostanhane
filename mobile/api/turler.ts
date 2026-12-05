@@ -6,6 +6,7 @@ export type Uye = {
   ad_soyad: string;
   eposta: string;
   rol: string;
+  adresler?: Adres[];
 };
 
 export type GirisCevabi = { token: string; uye: Uye };
@@ -43,12 +44,100 @@ export type Vitrin = {
   adres_var: boolean;
   teslimat: Teslimat | null;
   deneme_modu: boolean;
+  esikler: { minimum_sepet: string; teslimat_ucreti: string; ucretsiz_teslimat_esigi: string; provizyon_tampon_orani: string };
   kategoriler: { ad: string; slug: string; urun_sayisi: number }[];
   urunler: Urun[];
 };
 
+export type UrunDetay = Urun & {
+  ambalaj_bilgisi: string;
+  aciklama: string;
+  uyari_metni: string;
+  mevsim: string;
+  durum_notu: string;
+};
+
+export type Adres = {
+  id: number;
+  baslik: string;
+  mahalle: { id: number; ad: string };
+  ilce: string;
+  il: string;
+  acik_adres: string;
+  varsayilan: boolean;
+  yerel_teslimat_var: boolean;
+};
+
+export type SepetKalemi = {
+  id: number;
+  urun: { slug: string; ad: string; birim_kisa: string; tartili_mi: boolean; satis_adimi: string; gorsel: string | null };
+  miktar: string;
+  miktar_metni: string;
+  birim_fiyat: string;
+  tutar: string;
+  provizyon_tutari: string;
+  uygun: boolean;
+};
+
 export type Sepet = {
-  kalemler: { id: number }[];
+  kalemler: SepetKalemi[];
   ara_toplam: string;
+  teslimat_ucreti: string;
   toplam: string;
+  provizyon_tutari: string;
+  tartili_var: boolean;
+  eksik_tutar: string | null;
+  ucretsize_kalan: string | null;
+  adres: Adres | null;
+  teslimat: Teslimat | null;
+  secilebilir_gunler: Teslimat[];
+  siparise_hazir: boolean;
+  engel: string | null;
+};
+
+export type SiparisOzet = {
+  numara: string;
+  durum: string;
+  durum_metni: string;
+  kanal: string;
+  olusturuldu: string;
+  teslim_tarihi: string | null;
+  toplam: string;
+  kalem_sayisi: number;
+  deneme: boolean;
+};
+
+export type SiparisKalemi = {
+  id: number;
+  urun_adi: string;
+  birim: string;
+  tartili_mi: boolean;
+  birim_fiyat: string;
+  siparis_miktari: string;
+  teslim_miktari: string | null;
+  tutar: string;
+  bulunamadi: boolean;
+  eksik: boolean;
+  dusulen_tutar: string | null;
+};
+
+export type Siparis = SiparisOzet & {
+  odeme_durumu_metni: string;
+  teslimat: {
+    ad_soyad: string; telefon: string; acik_adres: string; mahalle: string;
+    ilce: string; il: string; tarif: string; takvim: Teslimat | null;
+  };
+  ara_toplam: string;
+  teslimat_ucreti: string;
+  provizyon_tutari: string;
+  odeme: { bloke: string; cekilen: string; iade: string; acik_bloke: string; cozulen_fark: string };
+  kalemler: SiparisKalemi[];
+  adimlar: { ad: string; baslik: string; zaman: string | null; tamam: boolean }[];
+  iptal_edilebilir: boolean;
+  onay_bekliyor: boolean;
+  otomatik_onaylandi: boolean;
+  teslim_kodu: string | null;
+  kodla_onaylandi: boolean;
+  paketler: { muhur_no: string }[];
+  uyari?: string | null;
 };
