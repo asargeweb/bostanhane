@@ -31,7 +31,7 @@ def tazelik_metni(urun):
 # "Yolda"nın zaman alanı yok: modelde yola çıkış saati tutulmuyor.
 ADIMLAR = [
     (Siparis.Durum.ALINDI, "Siparişiniz alındı", "olusturuldu"),
-    (Siparis.Durum.KESILDI, "Sipariş saati kapandı, ürünleriniz alınıyor", "kesildi_zamani"),
+    (Siparis.Durum.KESILDI, "Sipariş saati kapandı, ürünleriniz teslim sabahı hazırlanacak", "kesildi_zamani"),
     (Siparis.Durum.HAZIRLANIYOR, "Ürünleriniz tartıldı ve paketlendi", "hazirlandi_zamani"),
     (Siparis.Durum.YOLDA, "Kuryemiz yolda", None),
     (Siparis.Durum.TESLIM_EDILDI, "Teslim edildi", "teslim_zamani"),

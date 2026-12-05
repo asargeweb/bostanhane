@@ -15,6 +15,8 @@ from django.shortcuts import get_object_or_404, render
 
 from siparis.vitrin_araclari import vitrin_gerekli
 
+from api.metinler import tazelik_metni
+
 from .models import Kategori, MagazaUrun
 
 # Görsel yüklenene kadar kartta kategoriye göre bir simge duruyor.
@@ -58,6 +60,8 @@ def kart_bilgisi(kayit):
         "not_metni": not_metni,
         "simge": KATEGORI_SIMGELERI.get(urun.kategori.slug, "🧺"),
         "baslangic": baslangic,
+        # Rozet metni uygulamayla tek kaynaktan (api/metinler.py): web ile uygulama aynı dili konuşsun.
+        "tazelik": tazelik_metni(urun),
     }
 
 

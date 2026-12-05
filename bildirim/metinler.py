@@ -86,7 +86,7 @@ def kesim_yaklasti(siparis, kalan_dakika):
         f"bugün {saat:%H.%M}'de kapanıyor.\n\n"
         f"Eklemek istediğiniz bir şey varsa o saate kadar sepetinize ekleyebilirsiniz. "
         f"Kapandıktan sonra sipariş değiştirilemiyor, çünkü ürünler sizin siparişinize "
-        f"göre alınıyor.\n\n{IMZA or 'Bostanhane'}")
+        f"göre hazırlanıyor.\n\n{IMZA or 'Bostanhane'}")
     return "Sipariş saatiniz kapanıyor", sms, eposta
 
 
@@ -100,7 +100,7 @@ def gun_kesildi(siparis):
         f"Merhaba {siparis.teslim_ad_soyad},\n\n"
         f"{siparis.numara} numaralı siparişiniz kesinleşti.\n\n"
         f"Teslimat: {_tarih(siparis)} · {_mahalle(siparis)}\n\n"
-        f"Ürünleriniz yarın sabah pazardan alınıp tartılacak. Tartımdan sonra kesin "
+        f"Ürünleriniz teslim sabahı hazırlanıp tartılacak. Tartımdan sonra kesin "
         f"tutarı size bildireceğiz.\n\n{IMZA or 'Bostanhane'}")
     return f"{siparis.numara} kesinleşti", sms, eposta
 

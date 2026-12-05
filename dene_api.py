@@ -532,6 +532,23 @@ kontrol("web: hizmet alanındaki mahalle vitrine yönlenir", r.status_code == 30
 IlgiKaydi.objects.filter(telefon="5550001199").delete()
 
 # ==========================================================================
+print("— site dili, rozetler, test şeridi (talimat 05.12 E)")
+from bostanhane.urls import YASAL_SAYFALAR
+ws = Client(); ws.login(telefon=yerel.telefon, password=SIFRE)
+govde = ws.get(reverse("vitrin")).content.decode()
+kontrol("web vitrininde taze rozeti (api/metinler'den)", "hap taze" in govde and "O sabah" in govde)
+kontrol("web vitrininde kargo rozeti", "Kargoya uygun" in govde)
+kontrol("web vitrininde 'alınır' yok", "alınır" not in govde)
+for ad in ["vitrin", "sepet"]:
+    kontrol(f"test şeridi var: {ad}", "test-serit" in ws.get(reverse(ad)).content.decode())
+for adres in ["/mahalleme-gelin/"] + ["/" + a for a, _, _ in YASAL_SAYFALAR]:
+    r = ws.get(adres)
+    kontrol(f"test şeridi yok: {adres}", r.status_code == 200 and "test-serit" not in r.content.decode(),
+            r.status_code)
+from api.metinler import ADIMLAR
+kontrol("durum çizgisinde 'alınıyor' yok", not any("alınıyor" in a[1] for a in ADIMLAR))
+
+# ==========================================================================
 print("— genel")
 cikti = StringIO()
 call_command("makemigrations", "--check", "--dry-run", stdout=cikti)

@@ -19,7 +19,7 @@
   <div class="vitrin-ic">
     <div class="vitrin-ust">
       <h1>{% if kargo %}Kargoyla gönderilenler{% elif secili %}{{ secili.ad }}{% else %}Bu haftanın ürünleri{% endif %}</h1>
-      <span>{% if secili.aciklama %}{{ secili.aciklama }}{% else %}Siparişe göre alınır, teslim sabahı tartılır{% endif %}</span>
+      <span>{% if secili.aciklama %}{{ secili.aciklama }}{% else %}Siparişe göre teslim sabahı hazırlanır ve tartılır{% endif %}</span>
     </div>
 
     <div class="kartlar">
@@ -28,9 +28,15 @@
         <div class="kart {% if not kart.satista %}kapali{% endif %}">
           <a class="gorsel" href="{% url 'urun' urun.slug %}">{% if urun.gorsel %}<img src="{{ urun.gorsel.url }}" alt="{{ urun.ad }}" loading="lazy">{% else %}{{ kart.simge }}{% endif %}</a>
           {% if kart.etiket %}<span class="etiket gri">{{ kart.etiket }}</span>
-          {% elif kayit.indirimli_mi %}<span class="etiket harman">%{{ kayit.indirim_orani }}</span>
-          {% elif urun.kargo_satis %}<span class="etiket harman">Kargo</span>{% endif %}
+          {% elif kayit.indirimli_mi %}<span class="etiket harman">%{{ kayit.indirim_orani }}</span>{% endif %}
           <div class="alt">
+            {% if kart.tazelik or urun.kargo_satis %}
+              {# Uygulamadaki rozetlerin aynısı: taze yeşil hap, kargo turuncu. #}
+              <div class="rozetler">
+                {% if kart.tazelik %}<span class="hap taze">{{ kart.tazelik }}</span>{% endif %}
+                {% if urun.kargo_satis %}<span class="hap kargo">Kargoya uygun</span>{% endif %}
+              </div>
+            {% endif %}
             <a class="ad" href="{% url 'urun' urun.slug %}">{{ urun.ad }}</a>
             <div class="birim">{{ urun.satis_adimi_metni }}</div>
             <div class="fiyat">{% if kayit.indirimli_mi %}<s style="color:#8A968A;font-weight:500;font-size:12px">{{ kayit.eski_fiyat|para }}</s> {% endif %}{{ kayit.fiyat|para }} <small>/ {{ urun.birim.kisaltma }}</small></div>
