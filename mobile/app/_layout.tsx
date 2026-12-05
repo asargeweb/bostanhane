@@ -31,6 +31,7 @@ function Yigin() {
         <Stack.Screen name="adres/[id]" />
         <Stack.Screen name="sifre" />
         <Stack.Screen name="bilgilerim" />
+        <Stack.Screen name="hesap-sil" />
       </Stack.Protected>
       {/* "Mahallemize gelin" hem girişsiz hem girişli açılır. */}
       <Stack.Screen name="mahallem" />

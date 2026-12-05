@@ -748,6 +748,53 @@ bu.refresh_from_db()
 kontrol("web Hesabım da aynı kuraldan (ad değişti)", r.status_code == 302 and bu.ad_soyad == "Webden Ad")
 
 # ==========================================================================
+print("— hesap silme (talimat 05.12-5 B.1)")
+from rest_framework.authtoken.models import Token as _Token
+from siparis.models import Siparis as _Siparis
+hk, hu = akis_uyesi("3")
+hk.post("/api/v1/adresler/", {"baslik": "Ev", "il": mh.ilce.il_id, "ilce": mh.ilce_id, "mahalle": mh.pk,
+                               "acik_adres": "Silinecek sk."}, format="json")
+hk.post("/api/v1/sepet/kalemler/", {"urun_slug": bal.urun.slug, "miktar": 2}, format="json")
+hk.patch("/api/v1/sepet/", {"teslim_takvimi_id": takvim.pk}, format="json")
+r = hk.post("/api/v1/siparisler/", {"on_bilgilendirme": True, "mesafeli_satis": True}, format="json")
+sil_no = r.json()["numara"]
+r = hk.post("/api/v1/hesap-sil/", {"sifre": "yanlis"}, format="json")
+kontrol("yanlış şifreyle kapatılmaz (400)", r.status_code == 400 and "Şifre" in r.json()["hata"], r.content[:200])
+r = hk.post("/api/v1/hesap-sil/", {"sifre": SIFRE}, format="json")
+kontrol("açık siparişte kapatılmaz, sunucu sipariş numarasını söyler",
+        r.status_code == 400 and sil_no in r.json()["hata"] and "iptal" in r.json()["hata"], r.content[:200])
+hk.post(f"/api/v1/siparisler/{sil_no}/iptal/")
+eski_tel = hu.telefon
+r = hk.post("/api/v1/hesap-sil/", {"sifre": SIFRE}, format="json")
+kontrol("hesap kapatıldı (200) ve yasal saklama cümlesi döndü",
+        r.status_code == 200 and "yasal saklama" in r.json()["mesaj"], r.content[:200])
+hu.refresh_from_db()
+kontrol("giriş kapalı, telefon/e-posta/ad anonim, şifre kullanılamaz",
+        not hu.is_active and hu.telefon != eski_tel and hu.telefon.startswith("0") and hu.eposta == ""
+        and hu.ad_soyad == "Silinmiş üye" and not hu.has_usable_password())
+kontrol("adresler kapandı, token silindi",
+        not hu.adresler.filter(aktif=True).exists() and not _Token.objects.filter(user=hu).exists())
+kontrol("sipariş (fatura kaydı) duruyor, kendi ad/telefon kopyasıyla",
+        _Siparis.objects.filter(numara=sil_no, uye=hu).exclude(teslim_telefon="").exists())
+kontrol("eski token artık geçersiz (401)", hk.get("/api/v1/ben/").status_code == 401)
+r = APIClient().post("/api/v1/kayit/", {"telefon": eski_tel, "ad_soyad": "Yeniden Gelen", "sifre": SIFRE,
+                                       "kvkk_onayi": True, "kosullar_onayi": True}, format="json")
+kontrol("aynı numarayla yeniden üye olunabiliyor", r.status_code == 201, r.content[:200])
+Kullanici.objects.filter(telefon=eski_tel).delete()
+_kc = APIClient(); _kc.force_authenticate(kurye)
+r = _kc.post("/api/v1/hesap-sil/", {"sifre": SIFRE}, format="json"); kurye.refresh_from_db()
+kontrol("personel hesabı bu yolla kapatılamaz", r.status_code == 400 and kurye.is_active, r.content[:200])
+kontrol("site: girişsiz /hesap-silme/ açılıyor ve nasıl silineceğini anlatıyor",
+        "Nasıl silerim" in Client().get("/hesap-silme/").content.decode())
+wk, wu = akis_uyesi("4")
+wc = Client(); wc.force_login(wu)
+r = wc.post("/hesap-silme/", {"sifre": SIFRE})
+kontrol("site: onay kutusu işaretlenmeden kapatmaz", r.status_code == 200 and Kullanici.objects.get(pk=wu.pk).is_active)
+r = wc.post("/hesap-silme/", {"sifre": SIFRE, "onay": "1"})
+wu.refresh_from_db()
+kontrol("site: şifre + onayla hesap kapandı", r.status_code == 200 and not wu.is_active and "kapatıldı" in r.content.decode())
+
+# ==========================================================================
 print("— genel")
 cikti = StringIO()
 call_command("makemigrations", "--check", "--dry-run", stdout=cikti)

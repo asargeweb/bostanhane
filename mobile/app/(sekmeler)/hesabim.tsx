@@ -120,6 +120,10 @@ export default function HesabimEkrani() {
         ))}
       </View>
       <Text style={st.surum}>Bostanhane {surum}</Text>
+      {/* Play ve App Store şartı: hesap uygulamanın içinden silinebilmeli. */}
+      <Pressable onPress={() => router.push('/hesap-sil')} style={st.silBag} accessibilityRole="button">
+        <Text style={st.silYazi}>Hesabımı sil</Text>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -148,4 +152,6 @@ const st = StyleSheet.create({
   yasalBag: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 8 },
   yasalYazi: { fontFamily: yazi.govde, fontSize: 12, color: renk.gri, textDecorationLine: 'underline' },
   surum: { fontFamily: yazi.govde, fontSize: 11, color: renk.acikGri, textAlign: 'center', marginTop: 8 },
+  silBag: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, marginTop: 6 },
+  silYazi: { fontFamily: yazi.govde, fontSize: 13, color: renk.gri },
 });

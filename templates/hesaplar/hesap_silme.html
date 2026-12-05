@@ -1,0 +1,46 @@
+{% extends "taban.html" %}
+{% block baslik %}Hesap silme{% endblock %}
+{% block sayfa_sinifi %}dar{% endblock %}
+{% block icerik %}
+<h1 class="baslik">Hesabınızı silme</h1>
+
+{% if kapatildi %}
+  <div class="bilgi" style="margin-top:12px"><span>✓</span><span><b>Hesabınız kapatıldı.</b> {{ metin }}</span></div>
+  <p style="margin-top:16px">Aynı telefon numarasıyla dilediğiniz zaman yeniden üye olabilirsiniz.</p>
+  <a class="btn ghost blok" href="{% url 'ana_sayfa' %}" style="margin-top:12px">Ana sayfaya dön</a>
+{% else %}
+  <p class="alt-baslik">Bostanhane hesabınızı uygulamadan ya da bu sayfadan silebilirsiniz.</p>
+
+  <div class="blok" style="margin-top:14px">
+    <b>Silince ne olur?</b>
+    <ul style="margin:8px 0 0;padding-left:20px;line-height:1.6">
+      <li>Hesabınız kapatılır, bir daha bu hesapla giriş yapılamaz.</li>
+      <li>Adınız, telefon numaranız, e-posta adresiniz ve kayıtlı adresleriniz hesaptan silinir.</li>
+      <li>Kampanya bildirimleri durur.</li>
+      <li>Geçmiş siparişlerinizin fatura kayıtları, Vergi Usul Kanunu ve 6563 sayılı Kanun gereği yasal saklama süresi boyunca tutulur.</li>
+      <li>Teslim edilmemiş bir siparişiniz varsa önce o tamamlanmalı ya da iptal edilmelidir.</li>
+    </ul>
+  </div>
+
+  {% if user.is_authenticated %}
+    <form method="post" novalidate style="margin-top:16px">
+      {% csrf_token %}
+      {% if hata %}<div class="hata-k">{{ hata }}</div>{% endif %}
+      <p style="margin:0 0 8px"><b>{{ user.telefon_okunur }}</b> numaralı hesabı kapatmak için şifrenizi girin.</p>
+      <div class="alan"><label for="sifre">Şifreniz</label>
+        <input id="sifre" name="sifre" type="password" autocomplete="current-password"></div>
+      <label class="onay"><input type="checkbox" name="onay" value="1"><span>{{ metin }} Anladım, hesabımı kapatmak istiyorum.</span></label>
+      <button class="btn blok" type="submit" style="margin-top:10px;background:#9B2C1F;border-color:#9B2C1F">Hesabımı kalıcı olarak kapat</button>
+    </form>
+  {% else %}
+    <div class="blok" style="margin-top:14px">
+      <b>Nasıl silerim?</b>
+      <ol style="margin:8px 0 0;padding-left:20px;line-height:1.6">
+        <li><b>Uygulamadan:</b> Hesabım → en altta <b>Hesabımı sil</b> → şifrenizi girin.</li>
+        <li><b>Bu sayfadan:</b> <a href="{% url 'giris' %}?next={% url 'hesap_silme' %}">giriş yapın</a>, bu sayfaya döndüğünüzde şifrenizle hesabınızı kapatın.</li>
+        <li>Giriş yapamıyorsanız <a href="mailto:destek@bostanhane.com">destek@bostanhane.com</a> adresine kayıtlı telefon numaranızla yazın.</li>
+      </ol>
+    </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

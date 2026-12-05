@@ -91,6 +91,7 @@ export const api = {
   giris: (telefon: string, sifre: string) =>
     istek<GirisCevabi>('giris/', { yontem: 'POST', govde: { telefon, sifre } }),
   cikis: () => istek<void>('cikis/', { yontem: 'POST' }),
+  hesapSil: (sifre: string) => istek<{ mesaj: string }>('hesap-sil/', { yontem: 'POST', govde: { sifre } }),
   kayit: (bilgi: KayitBilgisi) => istek<GirisCevabi>('kayit/', { yontem: 'POST', govde: bilgi }),
   cografya: (secim: { il?: number; ilce?: number } = {}) =>
     istek<Cografya>(`cografya/${secim.ilce ? `?ilce=${secim.ilce}` : secim.il ? `?il=${secim.il}` : ''}`),

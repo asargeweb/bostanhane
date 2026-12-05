@@ -114,3 +114,55 @@ def bilgileri_guncelle(kullanici, veri):
         return False, form
     form.save()
     return True, form
+
+
+# -- hesap silme (Play 2023 politikası · Apple 5.1.1(v); talimat 05.12-5 B.1) ----------
+HESAP_SILME_METNI = ("Hesabınız kapatılır, kişisel bilgileriniz silinir. Geçmiş siparişlerinizin "
+                     "fatura kayıtları yasal saklama süresi boyunca tutulur.")
+
+
+def hesap_kapat(kullanici, sifre):
+    """
+    "Hesabımı sil". Kayıt silinmez, kapatılır (karar 05.12): siparişler ve ödeme kayıtları
+    ticari defter kaydıdır (VUK, 6563), saklanması gerekir; onlar adın, telefonun ve adresin
+    kendi kopyasını taşıyor. Hesapta kalan kişisel bilgi ise silinir:
+      - telefon anonim bir değere çevrilir ("0" ile başlar: gerçek bir numarayla çakışamaz,
+        aynı numarayla yeniden üye olunabilir), e-posta boşalır, ad "Silinmiş üye" olur,
+      - adresler kapatılır, kampanya izni kalkar, şifre kullanılamaz hale gelir,
+      - `is_active = False`: giriş yapılamaz; uygulamadaki oturum (token) silinir.
+    Açık siparişi olan hesap kapatılmaz: o sipariş hâlâ teslim edilecek.
+    Web (/hesap-silme/) ve uygulama (POST /api/v1/hesap-sil/) bunu çağırır.
+
+    Döner: (kapatildi_mi, mesaj).
+    """
+    from django.db import transaction
+    from rest_framework.authtoken.models import Token
+    from siparis.models import Siparis
+
+    from .models import Rol
+
+    if kullanici.rol != Rol.UYE:
+        return False, "Personel hesabı buradan kapatılamaz; mağaza yöneticinize başvurun."
+    if not kullanici.check_password(sifre or ""):
+        return False, "Şifre hatalı."
+    acik = (kullanici.siparisler
+            .filter(durum__in=[Siparis.Durum.ALINDI, Siparis.Durum.KESILDI,
+                               Siparis.Durum.HAZIRLANIYOR, Siparis.Durum.YOLDA])
+            .order_by("olusturuldu").first())
+    if acik:
+        return False, (f"{acik.numara} numaralı siparişiniz henüz tamamlanmadı. Önce siparişiniz "
+                       f"tamamlansın ya da iptal edin; sonra hesabınızı kapatabilirsiniz.")
+
+    with transaction.atomic():
+        for adres in kullanici.adresler.filter(aktif=True):
+            adres_kapat(adres)
+        kullanici.telefon = "0" + str(kullanici.pk).zfill(9)
+        kullanici.eposta = ""
+        kullanici.ad_soyad = "Silinmiş üye"
+        kullanici.duyuru_izni = False
+        kullanici.telefon_dogrulandi = False
+        kullanici.is_active = False
+        kullanici.set_unusable_password()
+        kullanici.save()
+        Token.objects.filter(user=kullanici).delete()
+    return True, HESAP_SILME_METNI

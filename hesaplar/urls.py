@@ -7,6 +7,7 @@ urlpatterns = [
     path("giris/", views.giris, name="giris"),
     path("cikis/", views.cikis, name="cikis"),
     path("hesabim/", views.hesabim, name="hesabim"),
+    path("hesap-silme/", views.hesap_silme, name="hesap_silme"),
     path("hesabim/adresler/", views.adresler, name="adresler"),
     path("hesabim/adresler/yeni/", views.adres_formu, name="adres_ekle"),
     path("hesabim/adresler/<int:pk>/", views.adres_formu, name="adres_duzenle"),

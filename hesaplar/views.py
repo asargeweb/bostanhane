@@ -27,7 +27,7 @@ from talep.islemler import talep_ac
 from talep.models import Talep, TalepGorseli, gorsel_yuklenebilir_mi
 from siparis.vitrin_araclari import ziyaretci_sepetini_kat
 
-from .islemler import (ZATEN_GELIYORUZ, adres_kapat, bilgileri_guncelle, adres_kaydet, adres_sonuc_metni,
+from .islemler import (HESAP_SILME_METNI, ZATEN_GELIYORUZ, adres_kapat, bilgileri_guncelle, hesap_kapat, adres_kaydet, adres_sonuc_metni,
                        adres_varsayilan_yap, mahalle_talebi_kaydet)
 from .forms import (AdresFormu, GirisFormu, HesapFormu, KayitFormu, MahallemeGelinFormu,
                     TalepFormu)
@@ -79,6 +79,25 @@ def cikis(request):
     logout(request)
     messages.info(request, "Çıkış yaptınız.")
     return redirect("ana_sayfa")
+
+
+def hesap_silme(request):
+    """
+    Hesap silme sayfası (mağazaların istediği dışarıdan erişilebilir adres).
+    Girişsiz ziyaretçi nasıl sileceğini okur; girişli üye şifresiyle hesabını kapatır.
+    Kural hesaplar/islemler.hesap_kapat'ta; uygulamanın "Hesabımı sil"i de onu çağırıyor.
+    """
+    hata = ""
+    if request.method == "POST" and request.user.is_authenticated:
+        if not request.POST.get("onay"):
+            hata = "Devam etmek için kutuyu işaretleyin."
+        else:
+            kapatildi, mesaj = hesap_kapat(request.user, request.POST.get("sifre", ""))
+            if kapatildi:
+                logout(request)
+                return render(request, "hesaplar/hesap_silme.html", {"kapatildi": True, "metin": mesaj})
+            hata = mesaj
+    return render(request, "hesaplar/hesap_silme.html", {"hata": hata, "metin": HESAP_SILME_METNI})
 
 
 @login_required

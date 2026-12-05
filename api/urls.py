@@ -11,6 +11,7 @@ urlpatterns = [
     path("cikis/", views.cikis, name="api_cikis"),
     path("ben/", views.ben, name="api_ben"),
     path("sifre/", views.sifre_degistir, name="api_sifre"),
+    path("hesap-sil/", views.hesap_sil, name="api_hesap_sil"),
     path("adresler/", views.adresler, name="api_adresler"),
     path("adresler/<int:pk>/", views.adres, name="api_adres"),
     path("adresler/<int:pk>/varsayilan/", views.adres_varsayilan, name="api_adres_varsayilan"),

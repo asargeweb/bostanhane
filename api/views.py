@@ -26,7 +26,7 @@ from core.models import Il, Ilce, Mahalle, SatisAyarlari
 from django.contrib.auth.forms import PasswordChangeForm
 
 from hesaplar.forms import GirisFormu, KayitFormu, MahallemeGelinFormu
-from hesaplar.islemler import (adres_kapat, adres_kaydet, bilgileri_guncelle, adres_sonuc_metni,
+from hesaplar.islemler import (adres_kapat, adres_kaydet, bilgileri_guncelle, hesap_kapat, adres_sonuc_metni,
                                adres_varsayilan_yap, mahalle_talebi_kaydet)
 from hesaplar.models import Adres, Rol
 from katalog.models import Kategori
@@ -208,6 +208,18 @@ def sifre_degistir(request):
                                   "new_password2": "yeni_sifre"})
     form.save()
     return Response({"mesaj": "Şifreniz değiştirildi."})
+
+
+@api_view(["POST"])
+def hesap_sil(request):
+    """
+    Hesabımı sil (Play ve App Store şartı). Kural hesaplar/islemler.hesap_kapat'ta;
+    web'deki /hesap-silme/ sayfası da onu çağırıyor. Şifre ister; açık siparişte kapatmaz.
+    """
+    kapatildi, mesaj = hesap_kapat(request.user, request.data.get("sifre", ""))
+    if not kapatildi:
+        return hata(mesaj)
+    return Response({"mesaj": mesaj})
 
 
 # -- adresler (kural hesaplar/islemler.py'de; web'in Adreslerim sayfası da oradan) --
