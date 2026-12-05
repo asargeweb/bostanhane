@@ -42,6 +42,9 @@ urlpatterns += [
     for adres, sablon, ad in YASAL_SAYFALAR
 ]
 
+# Mağaza başvurularında verilen kısa adres: aynı sayfa, yönlendirmesiz açılır (talimat 05.12-5 B.6).
+urlpatterns += [path("gizlilik/", TemplateView.as_view(template_name="yasal/gizlilik.html"), name="gizlilik_kisa")]
+
 # Geliştirme sırasında ürün görsellerinin görünmesi için
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

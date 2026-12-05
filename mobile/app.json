@@ -8,11 +8,18 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.bostanhane.app"
+      "bundleIdentifier": "com.bostanhane.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSCameraUsageDescription": "Teslimat sırasında müşterinin teslim kodunu okutmak için kamera kullanılır.",
+        "NSPhotoLibraryUsageDescription": "Kusurlu ürün bildirirken fotoğraf eklemek için kullanılır."
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#1F5132",
+        "backgroundColor": "#F6F3EA",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -31,7 +38,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Kurye, müşterinin teslim kodunu (QR) okutmak için kamerayı kullanır.",
+          "cameraPermission": "Teslimat sırasında müşterinin teslim kodunu okutmak için kamera kullanılır.",
           "recordAudioAndroid": false
         }
       ],
