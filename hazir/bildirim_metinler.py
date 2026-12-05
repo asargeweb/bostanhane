@@ -119,7 +119,10 @@ def urun_bulunamadi(siparis, kalemler):
     return "Siparişinizde bulunamayan ürün", sms, eposta
 
 
-def yola_cikti(siparis):
+def yola_cikti(siparis, ulasilamadi=None):
+    """`ulasilamadi` 1 ya da 2 ise "yola çıktı"nın ulaşılamadı sürümü (yeni tür açılmadı)."""
+    if ulasilamadi:
+        return _ulasilamadi(siparis, ulasilamadi)
     sms = _imzala(f"{siparis.numara} yola çıktı.")
     eposta = (
         f"Merhaba {siparis.teslim_ad_soyad},\n\n"
@@ -128,6 +131,22 @@ def yola_cikti(siparis):
         f"Telefon: {siparis.teslim_telefon}\n\n"
         f"Kapıda ödeme alınmıyor; ödemeniz kartınızdan tahsil edilecek.\n\n{IMZA or 'Bostanhane'}")
     return f"{siparis.numara} yola çıktı", sms, eposta
+
+
+def _ulasilamadi(siparis, deneme):
+    # Metinler Ersin'in (talimat 05.12 (2) §1). Telefon yoksa "bize ulaşın" yazılmıyor.
+    telefon = (siparis.magaza.telefon or "").strip()
+    if deneme == 1:
+        govde = "Kapınızda bulamadık. Paketiniz kuryede, bugün tekrar geleceğiz."
+        konu = f"{siparis.numara}: kapınızda bulamadık"
+    else:
+        govde = ("Paketiniz depomuzda, yarın akşama kadar gelip alabilirsiniz. "
+                 "Sorun bildirmek için siparişinizi açın.")
+        konu = f"{siparis.numara}: paketiniz depomuzda"
+    if telefon:
+        govde = f"{govde} Bize ulaşın: {telefon}"
+    eposta = f"Merhaba {siparis.teslim_ad_soyad},\n\n{govde}\n\n{IMZA or 'Bostanhane'}"
+    return konu, _imzala(govde), eposta
 
 
 def teslim_edildi(siparis):

@@ -390,9 +390,21 @@ bildirim_once = Bildirim.objects.count()
 r = kc2.post(f"/api/v1/kurye/rota/{takvim.pk}/yola-cik/")
 kontrol("yola çık: 3 sipariş", r.status_code == 200 and r.json()["yola_cikan"] == 3, r.content[:200])
 kontrol("yola çıkış bildirimleri gitti", Bildirim.objects.count() >= bildirim_once + 3)
-r = kc2.post(f"/api/v1/kurye/teslim/{konumsuz}/ulasilamadi/")
-kontrol("ulaşılamadı: sipariş yolda kalıyor, işaretli",
-        r.status_code == 200 and r.json()["durum"] == "yolda" and r.json()["ulasilamadi"], r.content[:200])
+r = kc2.post(f"/api/v1/kurye/teslim/{uzak}/ulasilamadi/")
+kontrol("ulaşılamadı: sebepsiz 400", r.status_code == 400 and r.json().get("hata"), r.content[:200])
+kontrol("bugün ucunda dört sebep", len(kc2.get("/api/v1/kurye/bugun/").json()["ulasilamadi_sebepleri"]) == 4)
+r = kc2.post(f"/api/v1/kurye/teslim/{uzak}/ulasilamadi/", {"sebep": "kapi"}, format="json")
+kontrol("1. ulaşılamadı: yolda kalıyor, sayaç 1",
+        r.status_code == 200 and r.json()["durum"] == "yolda" and r.json()["ulasilamadi_sayisi"] == 1,
+        r.content[:200])
+u = Siparis.objects.get(numara=uzak)
+kontrol("iç notta sebep ve kurye", "Kapı açılmadı" in u.ic_not and kurye.ad_soyad in u.ic_not, u.ic_not)
+b1 = Bildirim.objects.filter(siparis=u, istek_anahtari__endswith="ulasilamadi-1", kanal="sms").first()
+kontrol("1. mesaj: 'yola çıktı' türünde, 'bugün tekrar geleceğiz'",
+        b1 is not None and b1.tur == Bildirim.Tur.YOLA_CIKTI and "bugün tekrar geleceğiz" in b1.metin,
+        b1 and b1.metin)
+sira = [d["numara"] for d in kc2.get(f"/api/v1/kurye/rota/{takvim.pk}/").json()["duraklar"]]
+kontrol("2. deneme rotanın sonuna (koordinatsızdan da sonra)", sira == [yakin, konumsuz, uzak], sira)
 r = kc2.post(f"/api/v1/kurye/teslim/{yakin}/")
 kontrol("teslim 200, durum teslim edildi", r.status_code == 200 and r.json()["durum"] == "teslim_edildi",
         r.content[:200])
@@ -401,20 +413,60 @@ kontrol("üye müşteri tarafında teslim edildi görüyor",
         c.get(f"/api/v1/siparisler/{yakin}/").json()["adimlar"][-1]["tamam"])
 sira = [d["numara"] for d in kc2.get(f"/api/v1/kurye/rota/{takvim.pk}/").json()["duraklar"]]
 kontrol("teslim edilen durak en sona", sira[-1] == yakin, sira)
+kontrol("2. deneme teslim edilenden önce", sira == [konumsuz, uzak, yakin], sira)
 
 # Web kurye ekranı da aynı ortak işlevlerden geçiyor (lojistik/islemler.py).
 wk = Client(); wk.login(telefon=kurye.telefon, password=SIFRE)
 kontrol("web kurye: bugün ve rota açılıyor",
         wk.get(reverse("kurye")).status_code == 200
         and wk.get(reverse("kurye_rota", args=[takvim.pk])).status_code == 200)
-r = wk.post(reverse("kurye_ulasilamadi", args=[uzak]))
-kontrol("web kurye: ulaşılamadı yazıldı", "ulaşılamadı" in Siparis.objects.get(numara=uzak).ic_not)
-r = wk.post(reverse("kurye_teslim_et", args=[uzak]))
+web_sira = [s.numara for s in wk.get(reverse("kurye_rota", args=[takvim.pk])).context["siparisler"]]
+kontrol("web rota sırası API ile aynı", web_sira == sira, (web_sira, sira))
+govde = wk.get(reverse("kurye_teslim", args=[uzak])).content.decode()
+kontrol("web teslim ekranında dört sebep", all(x in govde for x in
+        ["Kapı açılmadı", "Adres bulunamadı", "Telefon cevapsız", "Müşteri kabul etmedi"]))
+wk.post(reverse("kurye_ulasilamadi", args=[uzak]))
+kontrol("web: sebepsiz ulaşılamadı kaydedilmedi", Siparis.objects.get(numara=uzak).ulasilamadi_sayisi == 1)
+r = wk.post(reverse("kurye_ulasilamadi", args=[uzak]), {"sebep": "telefon"})
+u = Siparis.objects.get(numara=uzak)
+kontrol("2. ulaşılamadı (web): teslim edilemedi, zamanı yazıldı",
+        u.durum == Siparis.Durum.TESLIM_EDILEMEDI and u.teslim_edilemedi_zamani is not None, u.durum)
+b2 = Bildirim.objects.filter(siparis=u, istek_anahtari__endswith="ulasilamadi-2", kanal="sms").first()
+kontrol("2. mesaj: 'paketiniz depomuzda'", b2 is not None and "depomuzda" in b2.metin, b2 and b2.metin)
+kontrol("teslim edilemedi rotadan düştü",
+        uzak not in [d["numara"] for d in kc2.get(f"/api/v1/kurye/rota/{takvim.pk}/").json()["duraklar"]])
+kontrol("para: çekim/iade değişmedi (ödeme defterine yeni satır yok)",
+        not OdemeIslemi.objects.filter(siparis=u, olusturuldu__gte=u.teslim_edilemedi_zamani).exists())
+d = c.get(f"/api/v1/siparisler/{uzak}/").json()
+kontrol("müşteri: son adım 'Teslim edilemedi…'", d["adimlar"][-1]["ad"] == "teslim_edilemedi", d["adimlar"][-1])
+kontrol("müşteri: sorun bildirebilir (talep açılabilir)", d["talep_acilabilir"], d.get("talep_engeli"))
+r = c.post(f"/api/v1/siparisler/{uzak}/talep/", {"sebep": "diger", "aciklama": "evdeydim"}, format="json")
+kontrol("müşteri: talep açıldı (mevcut iade yolu)", r.status_code == 201, r.content[:200])
+kontrol("teslim edilemedi siparişe ulaşılamadı 400",
+        kc2.post(f"/api/v1/kurye/teslim/{uzak}/ulasilamadi/", {"sebep": "kapi"}, format="json").status_code == 400)
+r = wk.post(reverse("kurye_teslim_et", args=[konumsuz]))
 kontrol("web kurye: teslim edildi",
-        Siparis.objects.get(numara=uzak).durum == Siparis.Durum.TESLIM_EDILDI)
-r = wk.post(reverse("kurye_teslim_et", args=[uzak]))
+        Siparis.objects.get(numara=konumsuz).durum == Siparis.Durum.TESLIM_EDILDI)
+r = wk.post(reverse("kurye_teslim_et", args=[konumsuz]))
 kontrol("web kurye: ikinci teslim reddi teslim ekranına döner",
-        r.status_code == 302 and reverse("kurye_teslim", args=[uzak]) in r["Location"])
+        r.status_code == 302 and reverse("kurye_teslim", args=[konumsuz]) in r["Location"])
+
+print("— dünden kalanlar")
+kontrol("boşken web'de başlık yok", "Dünden kalanlar" not in wk.get(reverse("kurye")).content.decode())
+dun, _ = TeslimTakvimi.objects.get_or_create(
+    hizmet_mahallesi=takvim.hizmet_mahallesi, tarih=timezone.localdate() - timedelta(days=1),
+    defaults={"kesim_zamani": timezone.now() - timedelta(days=2)})
+TeslimTakvimi.objects.filter(pk=dun.pk).update(kurye=None)
+kalan = paketli_siparis()
+Siparis.objects.filter(numara=kalan).update(teslim_takvimi=dun, durum=Siparis.Durum.YOLDA)
+kontrol("API: dünden kalan listede",
+        kalan in [x["numara"] for x in kc2.get("/api/v1/kurye/bugun/").json()["dunden_kalanlar"]])
+govde = wk.get(reverse("kurye")).content.decode()
+kontrol("web: 'Dünden kalanlar' başlığı ve sipariş", "Dünden kalanlar" in govde and kalan in govde)
+Siparis.objects.filter(numara=kalan).update(durum=Siparis.Durum.TESLIM_EDILEMEDI)
+kontrol("teslim edilemedi dünden kalanlara girmez",
+        kalan not in [x["numara"] for x in kc2.get("/api/v1/kurye/bugun/").json()["dunden_kalanlar"]])
+Siparis.objects.filter(numara=kalan).update(durum=Siparis.Durum.IPTAL)
 
 # ==========================================================================
 print("— teslim kodu")

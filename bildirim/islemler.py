@@ -182,6 +182,12 @@ def yola_cikti_bildir(siparis):
     return gonder(siparis, Bildirim.Tur.YOLA_CIKTI)
 
 
+def ulasilamadi_bildir(siparis, deneme):
+    # "Yola çıktı" türünün ulaşılamadı sürümü; anahtar ayrı ki her deneme bir kez gitsin.
+    return gonder(siparis, Bildirim.Tur.YOLA_CIKTI, anahtar_eki=f"ulasilamadi-{deneme}",
+                  ulasilamadi=deneme)
+
+
 def teslim_edildi_bildir(siparis):
     return gonder(siparis, Bildirim.Tur.TESLIM_EDILDI)
 

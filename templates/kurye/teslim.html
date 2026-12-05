@@ -41,12 +41,19 @@
     {% csrf_token %}
     <button class="btn" type="submit">✓ Teslim ettim</button>
   </form>
-  <form method="post" action="{% url 'kurye_ulasilamadi' siparis.numara %}"
-        onsubmit="return confirm('Ulaşılamadı olarak not düşülsün mü? Sipariş listede kalır.')">
+  {# Dört sebepten biri zorunlu. 1. kez: rotanın sonuna; 2. kez: sipariş kapanır. #}
+  <form method="post" action="{% url 'kurye_ulasilamadi' siparis.numara %}" class="blok">
     {% csrf_token %}
+    <div class="etiket">{% if siparis.ulasilamadi_sayisi %}İkinci deneme de olmadıysa — neden?{% else %}Ulaşılamadıysa — neden?{% endif %}</div>
+    {% for anahtar, ad in sebepler %}
+      <label class="sebep"><input type="radio" name="sebep" value="{{ anahtar }}" required> {{ ad }}</label>
+    {% endfor %}
     <button class="btn uyari" type="submit">Ulaşılamadı</button>
+    {% if siparis.ulasilamadi_sayisi %}<div class="not">Bu ikinci deneme: sipariş kapanır, paket depoya döner.</div>{% endif %}
   </form>
 {% elif siparis.durum == 'teslim_edildi' %}
   <div class="mesaj success">Teslim edildi · {{ siparis.teslim_zamani|date:"H.i" }}</div>
+{% elif siparis.durum == 'teslim_edilemedi' %}
+  <div class="mesaj warning">Teslim edilemedi · paket depoya döner</div>
 {% endif %}
 {% endblock %}

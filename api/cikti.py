@@ -290,6 +290,10 @@ def durak_ciktisi(siparis):
         "paket_sayisi": getattr(siparis, "paket", None),
         "tutar": para(siparis.toplam),
         "ulasilamadi": ulasilamadi_mi(siparis),
+        # 1 → "2. deneme" (rotanın sonunda); 2 → teslim edilemedi, rotadan düştü.
+        "ulasilamadi_sayisi": siparis.ulasilamadi_sayisi,
+        "teslim_tarihi": (siparis.teslim_takvimi.tarih.isoformat()
+                          if siparis.teslim_takvimi_id else None),
         # Kuryenin müşteriye söyleyeceği: "domates bulunamadı, parası düşüldü".
         "paketler": paket_ciktisi(siparis),
         "eksik_kalemler": [{"urun_adi": k.urun_adi, "birim": k.birim_adi,

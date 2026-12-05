@@ -13,7 +13,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Count, Q
 from django.utils import timezone
 
-from bildirim.islemler import teslim_edildi_bildir, yola_cikti_bildir
+from bildirim.islemler import teslim_edildi_bildir, ulasilamadi_bildir, yola_cikti_bildir
 from core.models import TeslimTakvimi
 from siparis.models import Siparis
 
@@ -21,6 +21,15 @@ from siparis.models import Siparis
 # KESILDI olan henüz toplanmadı, kuryeye gösterilmez.
 TESLIM_EDILECEK = [Siparis.Durum.HAZIRLANIYOR, Siparis.Durum.YOLDA]
 ULASILAMADI = "ulaşılamadı"
+
+# Kurye "ulaşılamadı" derken bu dördünden birini seçer; açık metin kutusu yok
+# (talimat 05.12 (2) §1). Anahtar uygulamadan ve web formundan gelir.
+ULASILAMADI_SEBEPLERI = {
+    "kapi": "Kapı açılmadı",
+    "adres": "Adres bulunamadı",
+    "telefon": "Telefon cevapsız",
+    "kabul": "Müşteri kabul etmedi",
+}
 
 
 def gorulebilen_rotalar(kullanici, magaza):
@@ -52,7 +61,22 @@ def rota_siparisleri(takvim):
 
 
 def ulasilamadi_mi(siparis):
-    return ULASILAMADI in (siparis.ic_not or "")
+    # Sayaçtan önceki kayıtlarda yalnızca iç not vardı; ikisine de bakılıyor.
+    return siparis.ulasilamadi_sayisi > 0 or ULASILAMADI in (siparis.ic_not or "")
+
+
+def dunden_kalanlar(kullanici, magaza):
+    """
+    Teslim günü geçmiş ama hâlâ "Paketlendi" ya da "Yolda" duran siparişler.
+    Kuryenin "Bugün" ekranında en üstte durur; sessizce listeden düşmesin.
+    "Teslim edilemedi" buraya girmez: o sipariş kapanmış sayılır.
+    """
+    return (Siparis.objects
+            .filter(magaza=magaza, durum__in=TESLIM_EDILECEK,
+                    teslim_takvimi__in=gorulebilen_rotalar(kullanici, magaza),
+                    teslim_takvimi__tarih__lt=timezone.localdate())
+            .select_related("teslim_takvimi__hizmet_mahallesi__mahalle")
+            .order_by("teslim_takvimi__tarih", "olusturuldu"))
 
 
 def yola_cikar(takvim):
@@ -93,17 +117,37 @@ def teslim_kaydet(siparis, teslim_kodu=None):
     return siparis
 
 
-def ulasilamadi_yaz(siparis, kullanici):
+def ulasilamadi_yaz(siparis, kullanici, sebep):
     """
-    Kapıda kimse yok: sipariş YOLDA kalır, iç nota saat yazılır. Yeni durum yok —
-    iade / yeniden deneme akışına henüz karar verilmedi. Sipariş listeden düşmez.
+    Kapıda teslim edilemedi (talimat 05.12 (2) §1, Ersin'in kararı).
+
+    - Birinci kez: sipariş YOLDA kalır, rotanın sonuna gider ("2. deneme"); kurye
+      rotayı bitirince bir daha dener. Müşteriye "bugün tekrar geleceğiz" gider.
+    - İkinci kez: TESLIM_EDILEMEDI. Rotadan düşer, paket depoya döner. Müşteriye
+      "paketiniz depomuzda" gider.
+
+    Paraya dokunulmaz: tutar depoda "hazır" denirken çekildi, çekili kalır. Müşteri
+    haklıysa mevcut "sorun bildir" (talep) akışını kullanır, kararı yönetici verir.
+    İç nota saat, sebep ve kuryenin adı yazılır.
     """
     if siparis.durum not in TESLIM_EDILECEK:
         raise ValidationError("Bu sipariş teslime açık değil.")
-    saat = timezone.localtime().strftime("%d.%m %H.%M")
-    siparis.durum = Siparis.Durum.YOLDA
-    siparis.ic_not = f"{siparis.ic_not}\n{saat} — {ULASILAMADI} (kurye: {kullanici.ad_soyad})".strip()
-    siparis.save(update_fields=["durum", "ic_not", "guncellendi"])
+    if sebep not in ULASILAMADI_SEBEPLERI:
+        raise ValidationError("Neden ulaşılamadığını seçin.")
+    simdi = timezone.now()
+    saat = timezone.localtime(simdi).strftime("%d.%m %H.%M")
+    siparis.ulasilamadi_sayisi += 1
+    siparis.ic_not = (f"{siparis.ic_not}\n{saat} — {ULASILAMADI}: {ULASILAMADI_SEBEPLERI[sebep]} "
+                      f"(kurye: {kullanici.ad_soyad})").strip()
+    alanlar = ["durum", "ic_not", "ulasilamadi_sayisi", "guncellendi"]
+    if siparis.ulasilamadi_sayisi >= 2:
+        siparis.durum = Siparis.Durum.TESLIM_EDILEMEDI
+        siparis.teslim_edilemedi_zamani = simdi
+        alanlar.append("teslim_edilemedi_zamani")
+    else:
+        siparis.durum = Siparis.Durum.YOLDA
+    siparis.save(update_fields=alanlar)
+    ulasilamadi_bildir(siparis, min(siparis.ulasilamadi_sayisi, 2))
     return siparis
 
 
@@ -120,15 +164,23 @@ def duraklari_sirala(siparisler, magaza):
     """
     Teslim edilecek durakların sırası. Döner: (sıralı liste, kaynak).
 
+    Web kurye ekranı, API ve mobil kurye ekranı bu tek işlevle sıralar — kurye aynı
+    rotayı iki ekranda farklı sırada görmesin.
+
     Koordinatı olanlar: mağazadan başlayıp her adımda en yakın durak (açgözlü).
     12 durakta harita servisine ya da rota kütüphanesine değmez. Mağazanın
     koordinatı yoksa ilk koordinatlı duraktan başlanır.
-    Koordinatı olmayanlar sona, oluşturulma sırasıyla. Teslim edilmişler en sona.
+    Koordinatı olmayanlar sona, oluşturulma sırasıyla. Sonra "2. deneme"ler
+    (bir kez ulaşılamayan), en sonda teslim edilmişler.
     `kaynak`: en az bir durak koordinatla sıralandıysa "koordinat", yoksa "elle" —
     uygulamadaki "adrese göre sıralandı" rozeti dürüst olsun.
     """
-    bekleyen = [s for s in siparisler if s.durum != Siparis.Durum.TESLIM_EDILDI]
     biten = [s for s in siparisler if s.durum == Siparis.Durum.TESLIM_EDILDI]
+    # Bir kez ulaşılamayan "2. deneme" rotanın sonuna: kurye önce öteki kapıları bitirir.
+    ikinci = [s for s in siparisler if s.durum != Siparis.Durum.TESLIM_EDILDI
+              and s.ulasilamadi_sayisi > 0]
+    bekleyen = [s for s in siparisler if s.durum != Siparis.Durum.TESLIM_EDILDI
+                and s.ulasilamadi_sayisi == 0]
     konumlu = [s for s in bekleyen if s.teslim_enlem is not None and s.teslim_boylam is not None]
     konumsuz = [s for s in bekleyen if s not in konumlu]
 
@@ -146,4 +198,4 @@ def duraklari_sirala(siparisler, magaza):
             kalan.remove(en_yakin)
             nokta = (float(en_yakin.teslim_enlem), float(en_yakin.teslim_boylam))
     kaynak = "koordinat" if konumlu else "elle"
-    return sirali + konumsuz + biten, kaynak
+    return sirali + konumsuz + ikinci + biten, kaynak

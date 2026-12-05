@@ -159,12 +159,18 @@ class Talep(ZamanDamgali):
         """
         from core.models import SatisAyarlari
 
-        if siparis.durum != Siparis.Durum.TESLIM_EDILDI:
+        # "Teslim edilemedi" siparişte de açılır: para çekili kaldı, müşterinin itiraz
+        # yolu bu (talimat 05.12 (2) §1). Süre teslim edilemediği andan sayılır.
+        if siparis.durum == Siparis.Durum.TESLIM_EDILEMEDI:
+            baslangic = siparis.teslim_edilemedi_zamani
+        elif siparis.durum == Siparis.Durum.TESLIM_EDILDI:
+            baslangic = siparis.teslim_zamani
+        else:
             return False, "Bu sipariş henüz teslim edilmedi."
-        if siparis.teslim_zamani is None:
+        if baslangic is None:
             return False, "Teslim zamanı kayıtlı değil; mağazayla görüşün."
         saat = SatisAyarlari.getir(siparis.magaza).talep_acma_suresi_saat
-        son = siparis.teslim_zamani + timezone.timedelta(hours=saat)
+        son = baslangic + timezone.timedelta(hours=saat)
         if timezone.now() > son:
             return False, (f"Bildirim süresi doldu. Teslimattan sonra {saat} saat "
                            f"içinde bildirilmesi gerekiyor.")

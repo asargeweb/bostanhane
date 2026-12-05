@@ -37,6 +37,7 @@ ADIMLAR = [
     (Siparis.Durum.TESLIM_EDILDI, "Teslim edildi", "teslim_zamani"),
 ]
 IPTAL_BASLIGI = "Sipariş iptal edildi"
+EDILEMEDI_BASLIGI = "Teslim edilemedi, paketiniz depomuzda"
 
 
 def durum_adimlari(siparis):
@@ -52,6 +53,13 @@ def durum_adimlari(siparis):
             {"ad": "iptal", "baslik": IPTAL_BASLIGI, "zaman": siparis.guncellendi,
              "tamam": True},
         ]
+    if siparis.durum == Siparis.Durum.TESLIM_EDILEMEDI:
+        # Yola çıkana kadar her adım tamam; "teslim edildi" yerine "teslim edilemedi".
+        adimlar = [{"ad": str(d), "baslik": b, "zaman": getattr(siparis, a) if a else None,
+                    "tamam": True} for d, b, a in ADIMLAR[:-1]]
+        adimlar.append({"ad": "teslim_edilemedi", "baslik": EDILEMEDI_BASLIGI,
+                        "zaman": siparis.teslim_edilemedi_zamani, "tamam": True})
+        return adimlar
     sira = [a[0] for a in ADIMLAR]
     simdiki = sira.index(siparis.durum)
     adimlar = []

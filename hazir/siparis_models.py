@@ -330,6 +330,9 @@ class Siparis(ZamanDamgali):
         HAZIRLANIYOR = "hazirlaniyor", "Hazırlanıyor"
         YOLDA = "yolda", "Yolda"
         TESLIM_EDILDI = "teslim_edildi", "Teslim edildi"
+        # İki kez kapıda bulunamadı: paket depoya döndü, sipariş kapandı (para çekili kalır,
+        # müşteri itiraz ederse "sorun bildir" akışı). Talimat 05.12 (2) §1.
+        TESLIM_EDILEMEDI = "teslim_edilemedi", "Teslim edilemedi"
         IPTAL = "iptal", "İptal"
 
     class OdemeDurumu(models.TextChoices):
@@ -375,7 +378,7 @@ class Siparis(ZamanDamgali):
     cekilen_tutar = models.DecimalField("çekilen", max_digits=10, decimal_places=2,
                                         null=True, blank=True)
 
-    durum = models.CharField("durum", max_length=15, choices=Durum.choices, default=Durum.ALINDI)
+    durum = models.CharField("durum", max_length=20, choices=Durum.choices, default=Durum.ALINDI)
     odeme_durumu = models.CharField("ödeme", max_length=12, choices=OdemeDurumu.choices,
                                     default=OdemeDurumu.BEKLIYOR)
     musteri_notu = models.CharField("müşteri notu", max_length=300, blank=True)
@@ -400,6 +403,10 @@ class Siparis(ZamanDamgali):
     hazirlandi_zamani = models.DateTimeField("hazırlanma zamanı", null=True, blank=True)
     teslim_zamani = models.DateTimeField("teslim zamanı", null=True, blank=True)
     onay_zamani = models.DateTimeField("üye onayı", null=True, blank=True)
+    # Kurye kaç kez "ulaşılamadı" dedi. 1 → aynı gün ikinci deneme; 2 → teslim edilemedi.
+    ulasilamadi_sayisi = models.PositiveSmallIntegerField("ulaşılamama sayısı", default=0,
+                                                          editable=False)
+    teslim_edilemedi_zamani = models.DateTimeField("teslim edilemedi", null=True, blank=True)
 
     class Meta:
         verbose_name = "sipariş"

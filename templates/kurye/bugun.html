@@ -3,6 +3,21 @@
 {% block icerik %}
 <h1>Bugün · {{ bugun|date:"j F l" }}</h1>
 <p class="alt-yazi">Mahalleler güzergâh sırasıyla.</p>
+{% if dunden_kalanlar %}
+  {# Teslim günü geçmiş, hâlâ elde duran paketler. Boşsa başlık hiç görünmez. #}
+  <h2 class="bolum-baslik">Dünden kalanlar</h2>
+  {% for siparis in dunden_kalanlar %}
+    <a class="kart uyari" href="{% url 'kurye_teslim' siparis.numara %}">
+      <span class="ana"><b>{{ siparis.teslim_ad_soyad }}</b>
+        <span>{{ siparis.teslim_mahalle }} · {{ siparis.teslim_takvimi.tarih|date:"j F" }} teslimatı</span><br>
+        {% if siparis.durum == 'yolda' %}<span class="rozet yolda">Yolda</span>{% else %}<span class="rozet hazir">Paketlendi</span>{% endif %}
+        {% if siparis.ulasilamadi %}<span class="rozet ikinci">2. deneme</span>{% endif %}
+      </span>
+      <span class="ok">›</span>
+    </a>
+  {% endfor %}
+  <h2 class="bolum-baslik">Bugün</h2>
+{% endif %}
 {% for takvim in takvimler %}
   <a class="kart {% if not takvim.bekleyen and not takvim.toplanmadi %}bitti{% endif %}" href="{% url 'kurye_rota' takvim.pk %}">
     <span class="sira">{{ forloop.counter }}</span>

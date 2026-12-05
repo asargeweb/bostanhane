@@ -23,7 +23,7 @@
       {% if siparis.durum == 'teslim_edildi' %}<span class="rozet teslim">Teslim edildi</span>
       {% elif siparis.durum == 'yolda' %}<span class="rozet yolda">Yolda</span>
       {% else %}<span class="rozet hazir">Paketlendi</span>{% endif %}
-      {% if siparis.ulasilamadi and siparis.durum != 'teslim_edildi' %}<span class="rozet ulasilamadi">Ulaşılamadı</span>{% endif %}
+      {% if siparis.ulasilamadi and siparis.durum != 'teslim_edildi' %}<span class="rozet ikinci">2. deneme</span>{% endif %}
       {% if siparis.test_siparisi %}<span class="rozet deneme">DENEME</span>{% endif %}
     </span>
     <span class="ok">›</span>

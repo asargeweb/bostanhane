@@ -58,3 +58,8 @@ h1,h2{font-family:Fraunces,Georgia,serif;font-weight:600;margin:0;letter-spacing
 .satir{display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums;padding:2px 0}
 .not{font-size:15px;color:var(--hata);margin-top:4px}
 .bos{background:#fff;border:1px dashed var(--line);border-radius:16px;padding:24px;text-align:center;color:var(--ink2)}
+/* Ulaşılamadı akışı (05.12): ikinci deneme turuncu, sebep seçimi parmakla rahat */
+.rozet.ikinci{background:var(--harman);color:#fff}
+.bolum-baslik{font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--ink2);margin:18px 0 8px}
+.sebep{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px}
+.sebep input{width:22px;height:22px}

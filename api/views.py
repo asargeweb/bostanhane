@@ -28,8 +28,9 @@ from hesaplar.islemler import mahalle_talebi_kaydet
 from hesaplar.models import Rol
 from katalog.models import Kategori
 from katalog.views import vitrindeki_kayitlar
-from lojistik.islemler import (bugunun_rotalari, duraklari_sirala, gorulebilen_rotalar,
-                               rota_siparisleri, teslim_kaydet, ulasilamadi_yaz, yola_cikar)
+from lojistik.islemler import (ULASILAMADI_SEBEPLERI, bugunun_rotalari, duraklari_sirala,
+                               dunden_kalanlar, gorulebilen_rotalar, rota_siparisleri,
+                               teslim_kaydet, ulasilamadi_yaz, yola_cikar)
 from siparis.islemler import OdemeAlinamadi, musteri_iptal, siparis_ver
 from siparis.models import Kanal, Sepet, SepetKalemi, Siparis
 from siparis.teslim_onayi import teslimi_onayla
@@ -446,6 +447,12 @@ def kurye_bugun(request):
         "tarih": timezone.localdate().isoformat(),
         "rotalar": [cikti.rota_ozet_ciktisi(t)
                     for t in bugunun_rotalari(request.user, request.user.magaza)],
+        # Teslim günü geçmiş, elde kalan paketler. Boşsa uygulama başlığı göstermez.
+        "dunden_kalanlar": [cikti.durak_ciktisi(s) for s in
+                            dunden_kalanlar(request.user, request.user.magaza)
+                            .prefetch_related("kalemler", "paketler")],
+        # "Ulaşılamadı" derken seçilecek dört sebep (anahtar → metin).
+        "ulasilamadi_sebepleri": [{"anahtar": k, "ad": v} for k, v in ULASILAMADI_SEBEPLERI.items()],
     })
 
 
@@ -488,7 +495,7 @@ def kurye_teslim(request, numara):
 def kurye_ulasilamadi(request, numara):
     siparis = _kurye_siparisi(request, numara)
     try:
-        ulasilamadi_yaz(siparis, request.user)
+        ulasilamadi_yaz(siparis, request.user, request.data.get("sebep", ""))
     except ValidationError as e:
         return dogrulama_hatasi(e)
     return Response(cikti.durak_ciktisi(siparis))
