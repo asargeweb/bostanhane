@@ -1,43 +1,21 @@
 // Üye ol: önce mahalle (kurye geliyor mu, kargo mu — GET /hizmet-alani/), sonra bilgiler (POST /kayit/).
 // Hizmet alanı dışındaki kişi geri çevrilmez: kargo bilgisiyle kayda devam eder.
-// Mahalle sunucuya kayıtla gitmiyor: adres (sokak, bina) sonra ekleniyor; burada yalnızca bilgi veriyor.
+// Mahalle sunucuya kayıtla gitmiyor: telefonda saklanır, ilk adres formu onunla açılır (adres.tsx).
 
 import { useEffect, useState } from 'react';
 import {
-  KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api, ApiHatasi, SITE } from '../api/istemci';
+import { api, ApiHatasi, kayitMahallesiYaz, SITE } from '../api/istemci';
 import type { HizmetAlani } from '../api/turler';
+import HizmetKutusu from '../bilesenler/HizmetKutusu';
 import MahalleSecici, { BOS_SECIM, secimTamam } from '../bilesenler/MahalleSecici';
 import type { MahalleSecimi } from '../bilesenler/MahalleSecici';
 import { Dugme, OnayKutusu, UstCubuk } from '../bilesenler/ortak';
 import { useOturum } from '../bilesenler/oturum';
 import { DOKUNMA, kose, renk, yazi } from '../tema';
-
-function HizmetKutusu({ bilgi, mahalleTalebi }: { bilgi: HizmetAlani; mahalleTalebi: () => void }) {
-  if (bilgi.yerel_teslimat) {
-    return (
-      <View style={[st.bilgi, { backgroundColor: renk.yesilZemin }]}>
-        <Text style={[st.bilgiBaslik, { color: renk.bostan }]}>{bilgi.mahalle.ad} mahallesine kuryemiz geliyor.</Text>
-        {bilgi.teslim_gunleri ? <Text style={st.bilgiYazi}>Teslim günleri: {bilgi.teslim_gunleri}</Text> : null}
-      </View>
-    );
-  }
-  return (
-    <View style={[st.bilgi, { backgroundColor: renk.sariZemin }]}>
-      <Text style={[st.bilgiBaslik, { color: renk.harman }]}>{bilgi.mahalle.ad} mahallesine kuryemiz henüz gitmiyor.</Text>
-      <Text style={st.bilgiYazi}>
-        Dayanıklı ürünleri kargo ile gönderiyoruz; üye olup devam edebilirsiniz.
-        {bilgi.kargo?.not ? ` ${bilgi.kargo.not}` : ''}
-      </Text>
-      <Pressable style={st.bag} onPress={mahalleTalebi}>
-        <Text style={st.bagYazi}>Mahallenize gelmemizi isteyin</Text>
-      </Pressable>
-    </View>
-  );
-}
 
 export default function KayitEkrani() {
   const router = useRouter();
@@ -80,6 +58,8 @@ export default function KayitEkrani() {
         telefon, ad_soyad: adSoyad.trim(), sifre, eposta: eposta.trim(),
         kvkk_onayi: kvkk, kosullar_onayi: kosullar, duyuru_izni: duyuru,
       });
+      // İlk adres formu bu mahalleyle açılsın (Hesabım → Adreslerim).
+      if (secim.mahalle) await kayitMahallesiYaz(secim).catch(() => {});
       // Başarılıysa kök düzen (Stack.Protected) kendiliğinden vitrine geçirir.
     } catch (e) {
       if (e instanceof ApiHatasi) {
@@ -178,11 +158,6 @@ const st = StyleSheet.create({
   ipucu: { fontFamily: yazi.govde, fontSize: 13, color: renk.gri, marginTop: 4 },
   alanHata: { fontFamily: yazi.govdeKalin, fontSize: 13, color: renk.hata, marginTop: 4 },
   hata: { fontFamily: yazi.govdeKalin, fontSize: 14, color: renk.hata, marginTop: 12, lineHeight: 20 },
-  bilgi: { marginTop: 12, padding: 14, borderRadius: kose.kart },
-  bilgiBaslik: { fontFamily: yazi.govdeKalin, fontSize: 15 },
-  bilgiYazi: { fontFamily: yazi.govde, fontSize: 14, color: renk.koyu, marginTop: 4, lineHeight: 20 },
-  bag: { minHeight: DOKUNMA, justifyContent: 'center' },
-  bagYazi: { fontFamily: yazi.govdeKalin, fontSize: 14, color: renk.bostan, textDecorationLine: 'underline' },
   onayYazi: { fontFamily: yazi.govde, fontSize: 14, color: renk.koyu, lineHeight: 20 },
   onayBag: { fontFamily: yazi.govdeKalin, color: renk.bostan, textDecorationLine: 'underline' },
 });

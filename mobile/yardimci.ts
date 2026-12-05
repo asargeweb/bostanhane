@@ -56,3 +56,10 @@ export function miktarYaz(n: number, birimKisa: string, tartili: boolean): strin
   const metin = Number.isInteger(yuvarlak) ? String(yuvarlak) : String(yuvarlak).replace('.', ',');
   return `${metin} ${birim}`.trim();
 }
+
+/** "5321112233" → "0532 111 22 33". */
+export function telefonYaz(telefon: string): string {
+  const t = (telefon || '').replace(/\D/g, '');
+  if (t.length !== 10) return telefon;
+  return `0${t.slice(0, 3)} ${t.slice(3, 6)} ${t.slice(6, 8)} ${t.slice(8)}`;
+}

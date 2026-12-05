@@ -23,9 +23,12 @@ from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
 from core.models import Il, Ilce, Mahalle, SatisAyarlari
+from django.contrib.auth.forms import PasswordChangeForm
+
 from hesaplar.forms import GirisFormu, KayitFormu, MahallemeGelinFormu
-from hesaplar.islemler import mahalle_talebi_kaydet
-from hesaplar.models import Rol
+from hesaplar.islemler import (adres_kapat, adres_kaydet, adres_sonuc_metni,
+                               adres_varsayilan_yap, mahalle_talebi_kaydet)
+from hesaplar.models import Adres, Rol
 from katalog.models import Kategori
 from katalog.views import vitrindeki_kayitlar
 from lojistik.islemler import (ULASILAMADI_SEBEPLERI, bugunun_rotalari, duraklari_sirala,
@@ -182,6 +185,75 @@ def cikis(request):
 @api_view(["GET"])
 def ben(request):
     return Response(cikti.uye_ciktisi(request.user, adresler=True))
+
+
+@api_view(["POST"])
+def sifre_degistir(request):
+    """
+    Web'deki "Şifre değiştir" formunun aynısı (Django'nun şifre kuralları).
+    Token silinmez: üye değiştirdiği telefonda oturumunu kaybetmesin.
+    """
+    yeni = request.data.get("yeni_sifre", "")
+    form = PasswordChangeForm(request.user, data={
+        "old_password": request.data.get("eski_sifre", ""),
+        "new_password1": yeni, "new_password2": yeni})
+    if not form.is_valid():
+        return form_hatasi(form, {"old_password": "eski_sifre", "new_password1": "yeni_sifre",
+                                  "new_password2": "yeni_sifre"})
+    form.save()
+    return Response({"mesaj": "Şifreniz değiştirildi."})
+
+
+# -- adresler (kural hesaplar/islemler.py'de; web'in Adreslerim sayfası da oradan) --
+ADRES_ALANLARI = ("baslik", "il", "ilce", "mahalle", "acik_adres", "bina_no", "kat",
+                  "daire", "tarif")
+
+
+def _adres_verisi(request):
+    return {a: "" if request.data.get(a) is None else str(request.data.get(a))
+            for a in ADRES_ALANLARI}
+
+
+def _adres_cevabi(adres, kod=status.HTTP_200_OK):
+    yerel, mesaj = adres_sonuc_metni(adres)
+    return Response({"adres": cikti.adres_ciktisi(adres), "mesaj": mesaj}, status=kod)
+
+
+@api_view(["GET", "POST"])
+def adresler(request):
+    if request.method == "GET":
+        return Response({"adresler": cikti.uye_ciktisi(request.user, adresler=True)["adresler"]})
+    adres, form = adres_kaydet(request.user, _adres_verisi(request))
+    if adres is None:
+        return form_hatasi(form)
+    return _adres_cevabi(adres, status.HTTP_201_CREATED)
+
+
+@api_view(["PATCH", "DELETE"])
+def adres(request, pk):
+    kayit = get_object_or_404(Adres, pk=pk, uye=request.user, aktif=True)
+    if request.method == "DELETE":
+        adres_kapat(kayit)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    # Gönderilmeyen alan kayıttakiyle doldurulur (form hepsini istiyor).
+    veri = {"baslik": kayit.baslik, "il": kayit.mahalle.ilce.il_id, "ilce": kayit.mahalle.ilce_id,
+            "mahalle": kayit.mahalle_id, "acik_adres": kayit.acik_adres, "bina_no": kayit.bina_no,
+            "kat": kayit.kat, "daire": kayit.daire, "tarif": kayit.tarif}
+    veri.update({a: str(request.data[a]) for a in ADRES_ALANLARI if a in request.data})
+    if kayit.teslim_alacak or kayit.teslim_telefonu:
+        # Uygulama bu alanları göstermiyor; web'de girilmişse düzenleme silmesin.
+        veri.update({"baskasi_alacak": "on", "teslim_alacak": kayit.teslim_alacak,
+                     "teslim_telefonu": kayit.teslim_telefonu})
+    adres_kaydi, form = adres_kaydet(request.user, veri, kayit)
+    if adres_kaydi is None:
+        return form_hatasi(form)
+    return _adres_cevabi(adres_kaydi)
+
+
+@api_view(["POST"])
+def adres_varsayilan(request, pk):
+    kayit = adres_varsayilan_yap(get_object_or_404(Adres, pk=pk, uye=request.user, aktif=True))
+    return Response({"adres": cikti.adres_ciktisi(kayit)})
 
 
 # ==========================================================================

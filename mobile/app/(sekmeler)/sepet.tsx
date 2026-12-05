@@ -223,7 +223,7 @@ export default function SepetEkrani() {
         {adresler.length === 0 ? (
           <>
             <Text style={st.bilgi}>Teslim günü adresinizin mahallesinden gelir. Önce bir adres ekleyin.</Text>
-            <Dugme yazi="Adres ekle" tur="ikincil" onPress={() => ac('hesabim/adresler/yeni/')} style={{ marginTop: 10 }} />
+            <Dugme yazi="Adres ekle" tur="ikincil" onPress={() => router.push('/adres')} style={{ marginTop: 10 }} />
           </>
         ) : (
           <>
@@ -249,8 +249,8 @@ export default function SepetEkrani() {
                 ))}
               </>
             ) : null}
-            <Pressable style={st.baglanti} onPress={() => ac('hesabim/adresler/yeni/')}>
-              <Text style={st.baglantiYazi}>Yeni adres ekle (sitede açılır)</Text>
+            <Pressable style={st.baglanti} onPress={() => router.push('/adres')}>
+              <Text style={st.baglantiYazi}>Yeni adres ekle</Text>
             </Pressable>
           </>
         )}

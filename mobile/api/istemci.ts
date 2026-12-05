@@ -3,13 +3,13 @@
 
 import * as SecureStore from 'expo-secure-store';
 import type {
-  Cografya, GirisCevabi, HizmetAlani, KayitBilgisi, MahalleTalebi, MahalleTalebiCevabi, Uye, Sepet, Siparis, SiparisOzet, UrunDetay, Vitrin,
+  Adres, AdresCevabi, AdresGirdisi, Cografya, GirisCevabi, HizmetAlani, KayitBilgisi, MahalleTalebi, MahalleTalebiCevabi, Uye, Sepet, Siparis, SiparisOzet, UrunDetay, Vitrin,
 } from './turler';
 
 // www. ile: çıplak alan adı yönlendirmesi yolu atıyor (/api/v1/... ana sayfaya düşüyor).
 const VARSAYILAN = 'https://www.bostanhane.com/api/v1/';
 const TEMEL = (process.env.EXPO_PUBLIC_API_URL || VARSAYILAN).replace(/\/?$/, '/');
-// Sitedeki sayfalar (yasal metinler, adres ekleme) API adresinden türetilir.
+// Sitedeki sayfalar (yalnızca yasal metinler) API adresinden türetilir.
 export const SITE = TEMEL.replace(/api\/v1\/$/, '');
 const TOKEN_ANAHTARI = 'bostanhane_token';
 
@@ -32,6 +32,20 @@ export function oturumDusunce(isle: (() => void) | null) {
 export const tokenOku = () => SecureStore.getItemAsync(TOKEN_ANAHTARI);
 export const tokenYaz = (t: string) => SecureStore.setItemAsync(TOKEN_ANAHTARI, t);
 export const tokenSil = () => SecureStore.deleteItemAsync(TOKEN_ANAHTARI);
+
+// Kayıtta seçilen mahalle: ilk adres formu onunla açılsın (sunucuya kayıtla gitmiyor).
+// Adres kaydedilince ya da çıkışta silinir.
+const KAYIT_MAHALLESI = 'bostanhane_kayit_mahallesi';
+export const kayitMahallesiYaz = (veri: unknown) => SecureStore.setItemAsync(KAYIT_MAHALLESI, JSON.stringify(veri));
+export const kayitMahallesiSil = () => SecureStore.deleteItemAsync(KAYIT_MAHALLESI);
+export async function kayitMahallesiOku<T>(): Promise<T | null> {
+  const metin = await SecureStore.getItemAsync(KAYIT_MAHALLESI);
+  try {
+    return metin ? (JSON.parse(metin) as T) : null;
+  } catch {
+    return null;
+  }
+}
 
 async function istek<T>(yol: string, secenek: { yontem?: string; govde?: unknown } = {}): Promise<T> {
   const token = await tokenOku();
@@ -76,6 +90,14 @@ export const api = {
   mahalleTalebi: (talep: MahalleTalebi) =>
     istek<MahalleTalebiCevabi>('mahalle-talebi/', { yontem: 'POST', govde: talep }),
   ben: () => istek<Uye>('ben/'),
+  sifreDegistir: (eski_sifre: string, yeni_sifre: string) =>
+    istek<{ mesaj: string }>('sifre/', { yontem: 'POST', govde: { eski_sifre, yeni_sifre } }),
+  adresler: () => istek<{ adresler: Adres[] }>('adresler/'),
+  adresEkle: (girdi: AdresGirdisi) => istek<AdresCevabi>('adresler/', { yontem: 'POST', govde: girdi }),
+  adresGuncelle: (id: number, girdi: Partial<AdresGirdisi>) =>
+    istek<AdresCevabi>(`adresler/${id}/`, { yontem: 'PATCH', govde: girdi }),
+  adresSil: (id: number) => istek<void>(`adresler/${id}/`, { yontem: 'DELETE' }),
+  adresVarsayilan: (id: number) => istek<{ adres: Adres }>(`adresler/${id}/varsayilan/`, { yontem: 'POST' }),
   vitrin: () => istek<Vitrin>('vitrin/'),
   sepet: () => istek<Sepet>('sepet/'),
   urun: (slug: string) => istek<UrunDetay>(`urunler/${encodeURIComponent(slug)}/`),

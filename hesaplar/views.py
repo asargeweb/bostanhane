@@ -27,7 +27,8 @@ from talep.islemler import talep_ac
 from talep.models import Talep, TalepGorseli, gorsel_yuklenebilir_mi
 from siparis.vitrin_araclari import ziyaretci_sepetini_kat
 
-from .islemler import ZATEN_GELIYORUZ, mahalle_talebi_kaydet
+from .islemler import (ZATEN_GELIYORUZ, adres_kapat, adres_kaydet, adres_sonuc_metni,
+                       adres_varsayilan_yap, mahalle_talebi_kaydet)
 from .forms import (AdresFormu, GirisFormu, HesapFormu, KayitFormu, MahallemeGelinFormu,
                     TalepFormu)
 from .models import Adres, Rol
@@ -119,17 +120,16 @@ def adresler(request):
 @login_required
 def adres_formu(request, pk=None):
     adres = get_object_or_404(Adres, pk=pk, uye=request.user, aktif=True) if pk else None
-    form = AdresFormu(request.POST or None, instance=adres, uye=request.user,
-                      initial={"ilce": request.GET.get("ilce")} if request.GET.get("ilce") else None)
-    if request.method == "POST" and form.is_valid():
-        kayit = form.save()
-        if kayit.yerel_teslimat_var:
-            messages.success(request, f"Adres kaydedildi. {kayit.mahalle.ad} Mahallesi "
-                                      f"teslim günü: {kayit.hizmet_mahallesi.teslim_gunleri_metni()}.")
-        else:
-            messages.warning(request, "Adres kaydedildi. Bu mahalleye kurye gitmiyor; "
-                                      "kargo ile gönderim açıldığında bu adresi kullanabilirsiniz.")
-        return redirect(_sonraki(request, "adresler"))
+    if request.method == "POST":
+        # Kural hesaplar/islemler.py'de; uygulamanın adres ucu da aynısını çağırıyor.
+        kayit, form = adres_kaydet(request.user, request.POST, adres)
+        if kayit:
+            yerel, metin = adres_sonuc_metni(kayit)
+            (messages.success if yerel else messages.warning)(request, metin)
+            return redirect(_sonraki(request, "adresler"))
+    else:
+        form = AdresFormu(instance=adres, uye=request.user,
+                          initial={"ilce": request.GET.get("ilce")} if request.GET.get("ilce") else None)
     # Seçili ilçenin mahalle listesi yüklü değilse (Beyşehir dışı) adres yerine davet gösterilir.
     ilce = form.fields["ilce"].queryset.filter(pk=form["ilce"].value() or 0).first()
     return render(request, "hesaplar/adres_form.html", {
@@ -168,9 +168,7 @@ def adres_ilgi(request):
 @login_required
 @require_POST
 def adres_varsayilan(request, pk):
-    adres = get_object_or_404(Adres, pk=pk, uye=request.user, aktif=True)
-    adres.varsayilan = True
-    adres.save()
+    adres = adres_varsayilan_yap(get_object_or_404(Adres, pk=pk, uye=request.user, aktif=True))
     messages.success(request, f"“{adres.baslik}” varsayılan adresiniz oldu.")
     return redirect("adresler")
 
@@ -178,22 +176,8 @@ def adres_varsayilan(request, pk):
 @login_required
 @require_POST
 def adres_sil(request, pk):
-    """
-    Adres silinmez, kapatılır: geçmiş siparişler adresin kopyasını taşıyor ama
-    sepet ve raporlar kayda bağlı kalabilir. Başlık serbest kalsın diye yeniden adlandırılır
-    (üye + başlık veritabanında tekil).
-    """
-    adres = get_object_or_404(Adres, pk=pk, uye=request.user, aktif=True)
-    varsayilandi = adres.varsayilan
-    adres.aktif = False
-    adres.varsayilan = False
-    adres.baslik = f"{adres.baslik[:24]} · silindi {adres.pk}"
-    adres.save()
-    if varsayilandi:
-        sonraki = request.user.adresler.filter(aktif=True).first()
-        if sonraki:
-            sonraki.varsayilan = True
-            sonraki.save()
+    """Adres silinmez, kapatılır (bkz. islemler.adres_kapat)."""
+    adres_kapat(get_object_or_404(Adres, pk=pk, uye=request.user, aktif=True))
     messages.info(request, "Adres silindi.")
     return redirect("adresler")
 

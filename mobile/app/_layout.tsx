@@ -23,6 +23,9 @@ function Yigin() {
         <Stack.Screen name="(sekmeler)" />
         <Stack.Screen name="urun/[slug]" />
         <Stack.Screen name="siparis/[numara]" />
+        <Stack.Screen name="adresler" />
+        <Stack.Screen name="adres" />
+        <Stack.Screen name="sifre" />
         <Stack.Screen name="kurye/index" />
       </Stack.Protected>
     </Stack>

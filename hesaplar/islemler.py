@@ -38,3 +38,57 @@ def mahalle_talebi_kaydet(veri, uye=None, kaynak="mahalleme gelin sayfası"):
         uye=uye, ilce=ilce, mahalle=mahalle, mahalle_adi=veri["mahalle_adi"], kaynak=kaynak)
     return ALINDI, (f"Teşekkürler, {yer} için talebinizi aldık. "
                     "Mahallenize geldiğimizde ilk size haber vereceğiz.")
+
+
+# -- adresler ------------------------------------------------------------------
+# Web'deki "Adreslerim" sayfası da uygulamanın adres uçları da buradan geçer:
+# kural (il → ilçe → mahalle tutarlılığı, başlık tekilliği, ilk adres varsayılan,
+# silinen adres kapatılır) tek yerde.
+
+def adres_kaydet(uye, veri, adres=None):
+    """
+    Yeni adres açar ya da `adres`i günceller. `veri`: il, ilce, mahalle (numara),
+    baslik, acik_adres, bina_no, kat, daire, tarif (+ isteğe bağlı baskasi_alacak,
+    teslim_alacak, teslim_telefonu).
+
+    Döner: (adres ya da None, form). Kaydedilemediyse hatalar `form.errors`ta.
+    """
+    from .forms import AdresFormu
+
+    form = AdresFormu(veri, instance=adres, uye=uye)
+    if not form.is_valid():
+        return None, form
+    return form.save(), form
+
+
+def adres_sonuc_metni(adres):
+    """Kayıttan sonra gösterilecek cümle: (yerel_mi, cümle)."""
+    if adres.yerel_teslimat_var:
+        return True, (f"Adres kaydedildi. {adres.mahalle.ad} Mahallesi teslim günü: "
+                      f"{adres.hizmet_mahallesi.teslim_gunleri_metni()}.")
+    return False, ("Adres kaydedildi. Bu mahalleye kurye gitmiyor; kargo ile gönderim "
+                   "açıldığında bu adresi kullanabilirsiniz.")
+
+
+def adres_varsayilan_yap(adres):
+    adres.varsayilan = True
+    adres.save()          # öteki adreslerin varsayılanlığını model kapatır
+    return adres
+
+
+def adres_kapat(adres):
+    """
+    Adres silinmez, kapatılır: geçmiş siparişler adresin kopyasını taşıyor ama
+    sepet ve raporlar kayda bağlı kalabilir. Başlık serbest kalsın diye yeniden
+    adlandırılır (üye + başlık veritabanında tekil). Varsayılansa sıradaki geçer.
+    """
+    uye = adres.uye
+    varsayilandi = adres.varsayilan
+    adres.aktif = False
+    adres.varsayilan = False
+    adres.baslik = f"{adres.baslik[:24]} · silindi {adres.pk}"
+    adres.save()
+    if varsayilandi:
+        sonraki = uye.adresler.filter(aktif=True).first()
+        if sonraki:
+            adres_varsayilan_yap(sonraki)

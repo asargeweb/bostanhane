@@ -63,10 +63,32 @@ export type Adres = {
   mahalle: { id: number; ad: string };
   ilce: string;
   il: string;
+  il_id: number;
+  ilce_id: number;
   acik_adres: string;
+  bina_no: string;
+  kat: string;
+  daire: string;
+  tarif: string;
   varsayilan: boolean;
   yerel_teslimat_var: boolean;
+  teslim_gunleri: string;
 };
+
+/** POST /adresler/ ve PATCH /adresler/<id>/ gövdesi (il, ilçe, mahalle numaraları). */
+export type AdresGirdisi = {
+  baslik: string;
+  il: number;
+  ilce: number;
+  mahalle: number;
+  acik_adres: string;
+  bina_no: string;
+  kat: string;
+  daire: string;
+  tarif: string;
+};
+
+export type AdresCevabi = { adres: Adres; mesaj: string };
 
 export type SepetKalemi = {
   id: number;

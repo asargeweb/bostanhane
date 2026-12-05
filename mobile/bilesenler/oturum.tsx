@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { api, oturumDusunce, tokenOku, tokenSil, tokenYaz } from '../api/istemci';
+import { api, kayitMahallesiSil, oturumDusunce, tokenOku, tokenSil, tokenYaz } from '../api/istemci';
 import type { KayitBilgisi, Uye } from '../api/turler';
 
 type Oturum = {
@@ -56,6 +56,7 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
       // Sunucuya ulaşılamasa da telefondaki oturum kapanmalı.
     }
     await tokenSil();
+    await kayitMahallesiSil().catch(() => {});
     setUye(null);
     setGirisli(false);
   }, []);

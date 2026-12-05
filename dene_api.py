@@ -601,6 +601,71 @@ from api.metinler import ADIMLAR
 kontrol("durum çizgisinde 'alınıyor' yok", not any("alınıyor" in a[1] for a in ADIMLAR))
 
 # ==========================================================================
+print("— hesabım ve adresler (talimat 05.12-2 §4)")
+au = uye_hazirla("5550001106", "Api Adres", hizmet.mahalle)
+au.adresler.all().delete()
+ac = APIClient(); ac.force_authenticate(user=au)
+kontrol("adres listesi boş", ac.get("/api/v1/adresler/").json()["adresler"] == [])
+mh = hizmet.mahalle
+r = ac.post("/api/v1/adresler/", {"baslik": "Ev", "il": mh.ilce.il_id, "ilce": mh.ilce_id,
+                                   "mahalle": mh.pk, "acik_adres": "Deneme sk.", "bina_no": "5",
+                                   "kat": "2", "daire": "4"}, format="json")
+kontrol("adres eklendi (201), ilk adres varsayılan, teslim günü yazıyor",
+        r.status_code == 201 and r.json()["adres"]["varsayilan"] and "teslim günü" in r.json()["mesaj"],
+        r.content[:300])
+ev = r.json()["adres"]["id"]
+kontrol("çıktıda il_id / ilce_id", r.json()["adres"]["il_id"] == mh.ilce.il_id
+        and r.json()["adres"]["ilce_id"] == mh.ilce_id)
+r = ac.post("/api/v1/adresler/", {"baslik": "ev", "il": mh.ilce.il_id, "ilce": mh.ilce_id,
+                                   "mahalle": mh.pk, "acik_adres": "x"}, format="json")
+kontrol("aynı başlık reddedildi (web formuyla aynı kural)",
+        r.status_code == 400 and "baslik" in r.json()["alanlar"], r.content[:200])
+# Yerelde mahalle listesi yalnız Beyşehir'de; olmayan numara da aynı kuraldan geçer.
+r = ac.post("/api/v1/adresler/", {"baslik": "İş", "il": mh.ilce.il_id, "ilce": mh.ilce_id,
+                                   "mahalle": 999999, "acik_adres": "x"}, format="json")
+kontrol("ilçede olmayan mahalle reddedildi", r.status_code == 400 and "mahalle" in r.json()["alanlar"],
+        r.content[:200])
+r = ac.post("/api/v1/adresler/", {"baslik": "İş", "il": alan_disi.ilce.il_id,
+                                   "ilce": alan_disi.ilce_id, "mahalle": alan_disi.pk,
+                                   "acik_adres": "İş sk."}, format="json")
+kontrol("kurye gitmeyen mahalleye adres: kaydedildi, 'kurye gitmiyor' yazıyor",
+        r.status_code == 201 and "kurye gitmiyor" in r.json()["mesaj"]
+        and not r.json()["adres"]["yerel_teslimat_var"], r.content[:300])
+is_ = r.json()["adres"]["id"]
+r = ac.patch(f"/api/v1/adresler/{ev}/", {"kat": "3"}, format="json")
+kontrol("düzenleme: yalnız gönderilen alan değişti",
+        r.status_code == 200 and r.json()["adres"]["kat"] == "3" and r.json()["adres"]["bina_no"] == "5",
+        r.content[:200])
+r = ac.post(f"/api/v1/adresler/{is_}/varsayilan/")
+kontrol("varsayılan değişti, tek varsayılan",
+        r.status_code == 200 and au.adresler.filter(varsayilan=True).count() == 1
+        and au.adresler.get(pk=is_).varsayilan)
+kontrol("başkasının adresi 404", c.patch(f"/api/v1/adresler/{ev}/", {"kat": "9"}, format="json").status_code == 404)
+r = ac.delete(f"/api/v1/adresler/{is_}/")
+kontrol("silme: kapatıldı (kayıt duruyor), varsayılan Ev'e geçti",
+        r.status_code == 204 and Adres.objects.filter(pk=is_, aktif=False).exists()
+        and au.adresler.get(pk=ev).varsayilan)
+kontrol("listede yalnız Ev", [a["id"] for a in ac.get("/api/v1/adresler/").json()["adresler"]] == [ev])
+r = ac.post("/api/v1/sifre/", {"eski_sifre": "yanlis", "yeni_sifre": "Yeni-Sifre-2026"}, format="json")
+kontrol("şifre: eski yanlışsa 400", r.status_code == 400 and "eski_sifre" in r.json()["alanlar"], r.content[:200])
+r = ac.post("/api/v1/sifre/", {"eski_sifre": SIFRE, "yeni_sifre": "123"}, format="json")
+kontrol("şifre: zayıf şifre 400", r.status_code == 400 and "yeni_sifre" in r.json()["alanlar"], r.content[:200])
+r = ac.post("/api/v1/sifre/", {"eski_sifre": SIFRE, "yeni_sifre": "Yeni-Sifre-2026"}, format="json")
+au.refresh_from_db()
+kontrol("şifre değişti", r.status_code == 200 and au.check_password("Yeni-Sifre-2026"), r.content[:200])
+# Web Adreslerim de aynı işlevlerden: ekle, varsayılan, sil.
+wa = Client(); wa.force_login(au)
+r = wa.post(reverse("adres_ekle"), {"baslik": "Annem", "il": mh.ilce.il_id, "ilce": mh.ilce_id,
+                                     "mahalle": mh.pk, "acik_adres": "Annem sk."})
+anne = au.adresler.filter(baslik="Annem", aktif=True).first()
+kontrol("web: adres eklendi", r.status_code == 302 and anne is not None)
+wa.post(reverse("adres_varsayilan", args=[anne.pk]))
+kontrol("web: varsayılan yapıldı", au.adresler.get(pk=anne.pk).varsayilan)
+wa.post(reverse("adres_sil", args=[anne.pk]))
+kontrol("web: silindi, varsayılan sıradakine geçti",
+        not Adres.objects.get(pk=anne.pk).aktif and au.adresler.filter(aktif=True, varsayilan=True).count() == 1)
+
+# ==========================================================================
 print("— genel")
 cikti = StringIO()
 call_command("makemigrations", "--check", "--dry-run", stdout=cikti)

@@ -10,6 +10,10 @@ urlpatterns = [
     path("kayit/", views.kayit, name="api_kayit"),
     path("cikis/", views.cikis, name="api_cikis"),
     path("ben/", views.ben, name="api_ben"),
+    path("sifre/", views.sifre_degistir, name="api_sifre"),
+    path("adresler/", views.adresler, name="api_adresler"),
+    path("adresler/<int:pk>/", views.adres, name="api_adres"),
+    path("adresler/<int:pk>/varsayilan/", views.adres_varsayilan, name="api_adres_varsayilan"),
     # B.3 vitrin
     path("vitrin/", views.vitrin, name="api_vitrin"),
     path("urunler/<slug:slug>/", views.urun, name="api_urun"),

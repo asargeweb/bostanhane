@@ -42,11 +42,16 @@ def adres_ciktisi(adres):
         "mahalle": {"id": adres.mahalle_id, "ad": adres.mahalle.ad},
         "ilce": adres.mahalle.ilce.ad,
         "il": adres.mahalle.ilce.il.ad,
+        # Düzenleme ekranı seçiciyi bunlarla doldurur.
+        "ilce_id": adres.mahalle.ilce_id,
+        "il_id": adres.mahalle.ilce.il_id,
         "acik_adres": adres.acik_adres,
         "bina_no": adres.bina_no, "kat": adres.kat, "daire": adres.daire,
         "tarif": adres.tarif,
         "varsayilan": adres.varsayilan,
         "yerel_teslimat_var": adres.yerel_teslimat_var,
+        "teslim_gunleri": (adres.hizmet_mahallesi.teslim_gunleri_metni()
+                           if adres.yerel_teslimat_var else ""),
     }
 
 

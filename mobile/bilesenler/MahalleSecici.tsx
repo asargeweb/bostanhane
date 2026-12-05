@@ -86,12 +86,20 @@ export default function MahalleSecici({ secim, degisti }: {
   const [hata, setHata] = useState('');
 
   // İlk açılış: iller; seçim boşsa pilot ilçe (Konya / Beyşehir) önden seçilir.
+  // Seçim dolu geldiyse (adres düzenleme, kayıtta seçilen mahalle) o il ve ilçenin listeleri yüklenir.
   useEffect(() => {
     (async () => {
       try {
         const { iller: il = [] } = await api.cografya();
         setIller(il);
-        if (!secim.il) {
+        if (secim.il) {
+          const { ilceler: ic = [] } = await api.cografya({ il: secim.il.id });
+          setIlceler(ic);
+          if (secim.ilce) {
+            const { mahalleler: m = [] } = await api.cografya({ ilce: secim.ilce.id });
+            setMahalleler(m);
+          }
+        } else {
           const konya = il.find((i) => i.ad === 'Konya');
           if (konya) {
             const { ilceler: ic = [] } = await api.cografya({ il: konya.id });
