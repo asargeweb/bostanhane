@@ -264,7 +264,14 @@ tükenip site sessizce sipariş almayı kesmişti — artık her çalışmada "u
 uygulaması. Tasarımlar bitti: dokuz ekran, yedi müşteri + iki kurye + kod okutma.
 
 **Ürün yelpazesi (3 Aralık kararı):** ürünler kendi depomuzdan çıkıyor, "pazardan alım"
-ifadesi kullanılmıyor. Taze ürün teslim sabahı hazırlanır. Altı kategori (veritabanındaki,
+ifadesi kullanılmıyor.
+
+> **KURAL (5 Aralık, Ersin):** Müşteriye görünen hiçbir yerde "pazar", "pazardan",
+> "pazardan alınır" geçmez — yasal metin, e-posta, SMS, şablon, API metni dahil.
+> Ürünler Bostanhane'nin kendi deposundan çıkar, teslim sabahı hazırlanır.
+> Personel ekranlarında "alım listesi", "alınacak", "tedarik" serbest.
+> Bir yerde "pazar" bulunursa sormadan düzeltilir, rapora bir satır yazılır.
+ Taze ürün teslim sabahı hazırlanır. Altı kategori (veritabanındaki,
 5 Aralık kararı): Sebze · Yeşillik · Meyve · **Günlük ürün** (süt, yumurta; eski adı
 "Yumurta", slug `gunluk-urun`) · Bakliyat ve kuru gıda · Yöresel ürün. Kuruyemiş ve dayanıklı
 ürünler **kargoyla** her ile gidiyor; hizmet alanındaki müşteri her şeyi kuryeden alır,

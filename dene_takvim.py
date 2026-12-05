@@ -48,9 +48,11 @@ gunler = TeslimTakvimi.objects.filter(
     tarih__gte=bugun, durum=TeslimTakvimi.Durum.ACIK,
     kesim_zamani__gt=timezone.now())
 kontrol("kesimi ileride olan gün var", gunler.exists(), gunler.count())
-kontrol("hiçbir günün kesimi geçmişte değil",
+# İptal edilmiş gün sayılmaz: geçmişte kalan iptal bir gün normaldir, hata değil.
+kontrol("hiçbir günün kesimi geçmişte değil (iptaller hariç)",
         not TeslimTakvimi.objects.filter(
-            tarih__gte=bugun, kesim_zamani__lte=timezone.now()).exists())
+            tarih__gte=bugun, kesim_zamani__lte=timezone.now())
+        .exclude(durum=TeslimTakvimi.Durum.IPTAL).exists())
 
 print("— ekranda takılan mahalle (Yeni · Çarşamba)")
 yeni = Mahalle.objects.filter(ad="Yeni").first()
