@@ -4,10 +4,11 @@
 // engel cümlesi olduğu gibi gösterilir.
 
 import { useCallback, useState } from 'react';
-import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api, ApiHatasi, SITE } from '../../api/istemci';
+import { api, ApiHatasi } from '../../api/istemci';
+import { yasalAc } from '../../bilesenler/yasal';
 import type { Adres, Sepet, SepetKalemi } from '../../api/turler';
 import { Arti, Cop, Eksi } from '../../bilesenler/ikonlar';
 import { Dugme, HataEkrani, IskeletKutu, OnayKutusu } from '../../bilesenler/ortak';
@@ -186,7 +187,6 @@ export default function SepetEkrani() {
     );
   }
 
-  const ac = (yol: string) => Linking.openURL(SITE + yol);
   const verilebilir = sepet.siparise_hazir && onBilgi && mesafeli;
 
   return (
@@ -223,7 +223,7 @@ export default function SepetEkrani() {
         {adresler.length === 0 ? (
           <>
             <Text style={st.bilgi}>Teslim günü adresinizin mahallesinden gelir. Önce bir adres ekleyin.</Text>
-            <Dugme yazi="Adres ekle" tur="ikincil" onPress={() => router.push('/adres')} style={{ marginTop: 10 }} />
+            <Dugme yazi="Adres ekle" tur="ikincil" onPress={() => router.push({ pathname: '/adres/[id]', params: { id: 'yeni', sepet: '1' } })} style={{ marginTop: 10 }} />
           </>
         ) : (
           <>
@@ -249,7 +249,7 @@ export default function SepetEkrani() {
                 ))}
               </>
             ) : null}
-            <Pressable style={st.baglanti} onPress={() => router.push('/adres')}>
+            <Pressable style={st.baglanti} onPress={() => router.push({ pathname: '/adres/[id]', params: { id: 'yeni', sepet: '1' } })}>
               <Text style={st.baglantiYazi}>Yeni adres ekle</Text>
             </Pressable>
           </>
@@ -271,12 +271,12 @@ export default function SepetEkrani() {
         <View style={{ marginTop: 12 }}>
           <OnayKutusu secili={onBilgi} onPress={() => setOnBilgi(!onBilgi)}>
             <Text style={st.onayYazi}>
-              <Text style={st.onayBag} onPress={() => ac('on-bilgilendirme-formu/')}>Ön Bilgilendirme Formu</Text>'nu okudum.
+              <Text style={st.onayBag} onPress={() => yasalAc('onBilgi')}>Ön Bilgilendirme Formu</Text>'nu okudum.
             </Text>
           </OnayKutusu>
           <OnayKutusu secili={mesafeli} onPress={() => setMesafeli(!mesafeli)}>
             <Text style={st.onayYazi}>
-              <Text style={st.onayBag} onPress={() => ac('mesafeli-satis-sozlesmesi/')}>Mesafeli Satış Sözleşmesi</Text>'ni kabul ediyorum.
+              <Text style={st.onayBag} onPress={() => yasalAc('mesafeli')}>Mesafeli Satış Sözleşmesi</Text>'ni kabul ediyorum.
             </Text>
           </OnayKutusu>
         </View>

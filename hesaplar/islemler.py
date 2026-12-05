@@ -92,3 +92,25 @@ def adres_kapat(adres):
         sonraki = uye.adresler.filter(aktif=True).first()
         if sonraki:
             adres_varsayilan_yap(sonraki)
+
+
+# -- bilgilerim ----------------------------------------------------------------
+def bilgileri_guncelle(kullanici, veri):
+    """
+    Ad soyad, e-posta (ve kampanya izni) düzeltme. Web'deki Hesabım formu ile uygulamanın
+    `PATCH /ben/` ucu bunu çağırır. Gönderilmeyen alan kayıttaki değerle kalır.
+
+    Döner: (kaydedildi_mi, form).
+    """
+    from .forms import HesapFormu
+
+    tam = {"ad_soyad": kullanici.ad_soyad, "eposta": kullanici.eposta,
+           "duyuru_izni": "on" if kullanici.duyuru_izni else ""}
+    tam.update({k: v for k, v in veri.items() if k in tam})
+    if "duyuru_izni" in veri:
+        tam["duyuru_izni"] = "on" if veri["duyuru_izni"] in (True, "on", "true", "1", 1) else ""
+    form = HesapFormu(tam, instance=kullanici)
+    if not form.is_valid():
+        return False, form
+    form.save()
+    return True, form

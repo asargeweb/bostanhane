@@ -18,7 +18,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.bostanhane.app"
+      "package": "com.bostanhane.app",
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -33,7 +34,8 @@
           "cameraPermission": "Kurye, müşterinin teslim kodunu (QR) okutmak için kamerayı kullanır.",
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "scheme": "bostanhane",
     "owner": "myasweb",

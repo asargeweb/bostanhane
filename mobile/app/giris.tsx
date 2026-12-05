@@ -1,11 +1,12 @@
 // Giriş: koyu yeşil zemin, ortada logo; altta krem kart (telefon + şifre).
 // Telefon 10 hane yazılır ("5321112233"), +90 öneki yalnızca görünüş — sunucu öneksiz bekliyor.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView,
   StyleSheet, Text, TextInput, View,
 } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SvgXml } from 'react-native-svg';
@@ -22,6 +23,7 @@ export default function Giris() {
   const [sifre, setSifre] = useState('');
   const [hata, setHata] = useState('');
   const [bekliyor, setBekliyor] = useState(false);
+  const sifreKutusu = useRef<TextInputInstance>(null);
 
   const gonderilebilir = telefon.length === 10 && sifre.length > 0 && !bekliyor;
 
@@ -40,7 +42,9 @@ export default function Giris() {
 
   return (
     <KeyboardAvoidingView style={s.zemin} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+      {/* Klavye: Android'de app.json "resize"; iOS'ta kaydırma alanı klavye kadar uzar. */}
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
         <View style={s.ust}>
           <SvgXml xml={logoDikeyNegatif} width={176} height={120} />
           <Text style={s.slogan}>Mahallenizin manavı, teslim gününde kapınızda</Text>
@@ -63,12 +67,16 @@ export default function Giris() {
               autoComplete="tel"
               textContentType="telephoneNumber"
               maxLength={10}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => sifreKutusu.current?.focus()}
             />
           </View>
 
           <Text style={s.etiket}>Şifre</Text>
           <View style={s.kutu}>
             <TextInput
+              ref={sifreKutusu}
               style={s.girdi}
               value={sifre}
               onChangeText={setSifre}

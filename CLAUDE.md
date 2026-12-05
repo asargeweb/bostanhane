@@ -271,6 +271,15 @@ ifadesi kullanılmıyor.
 > Ürünler Bostanhane'nin kendi deposundan çıkar, teslim sabahı hazırlanır.
 > Personel ekranlarında "alım listesi", "alınacak", "tedarik" serbest.
 > Bir yerde "pazar" bulunursa sormadan düzeltilir, rapora bir satır yazılır.
+
+> **KURAL (5 Aralık, Ersin) — Mobil uygulama kimseyi web'e atmaz.** Uygulamadaki hiçbir
+> düğme tarayıcı açmaz. Müşterinin yapabildiği her iş uygulamanın içinde yapılır: kayıt,
+> giriş, adres, sipariş, iptal, teslim onayı, sorun bildirimi, şifre, çıkış.
+> İstisnalar: kurye tarafında telefon (`tel:`) ve navigasyon (harita uygulaması) — onlar
+> telefonun kendi uygulamasını açar. Yasal metinler uygulamanın İÇİNDE açılır
+> (`expo-web-browser`, `bilesenler/yasal.ts`), tarayıcıya atmadan.
+> Uygulamada `Linking.openURL` ile site açan bir satır görülürse sormadan kaldırılır,
+> yerine uygulama içi karşılığı konur.
  Taze ürün teslim sabahı hazırlanır. Altı kategori (veritabanındaki,
 5 Aralık kararı): Sebze · Yeşillik · Meyve · **Günlük ürün** (süt, yumurta; eski adı
 "Yumurta", slug `gunluk-urun`) · Bakliyat ve kuru gıda · Yöresel ürün. Kuruyemiş ve dayanıklı

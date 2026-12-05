@@ -143,6 +143,7 @@ export default function VitrinEkrani() {
         contentContainerStyle={{ paddingTop: ust, paddingBottom: kalemSayisi ? 96 : 24 }}
         refreshControl={<RefreshControl refreshing={yenileniyor} onRefresh={yenile} tintColor={renk.bostan} />}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
           {vitrin.kanal === 'kargo' ? (
@@ -181,6 +182,8 @@ export default function VitrinEkrani() {
               placeholder="Ürün adı yazın"
               placeholderTextColor={renk.acikGri}
               autoFocus
+              returnKeyType="search"
+              autoCorrect={false}
             />
           ) : null}
 

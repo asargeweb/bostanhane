@@ -673,6 +673,81 @@ kontrol("web: silindi, varsayılan sıradakine geçti",
         not Adres.objects.get(pk=anne.pk).aktif and au.adresler.filter(aktif=True, varsayilan=True).count() == 1)
 
 # ==========================================================================
+print("— uygulama akışı: kayıt (adresli) → sipariş → iptal (talimat 05.12-3 §5)")
+def akis_uyesi(son):
+    tel = f"5559{timezone.now():%H%M%S}{son}"[:10]
+    Kullanici.objects.filter(telefon=tel).delete()
+    k = APIClient()
+    r = k.post("/api/v1/kayit/", {"telefon": tel, "ad_soyad": "Akış Denemesi", "sifre": SIFRE,
+                                   "kvkk_onayi": True, "kosullar_onayi": True}, format="json")
+    k.credentials(HTTP_AUTHORIZATION=f"Token {r.json()['token']}")
+    return k, Kullanici.objects.get(telefon=tel)
+ak, au2 = akis_uyesi("1")
+# Uygulamanın kayıt adım 3'ü: token gelir gelmez ilk adres.
+r = ak.post("/api/v1/adresler/", {"baslik": "Ev", "il": mh.ilce.il_id, "ilce": mh.ilce_id, "mahalle": mh.pk,
+                                   "acik_adres": "Akış sk.", "bina_no": "3", "kat": "1", "daire": "2"}, format="json")
+kontrol("kayıttan hemen sonra adres açıldı, varsayılan", r.status_code == 201 and r.json()["adres"]["varsayilan"],
+        r.content[:200])
+kontrol("ben: uye_tarihi var, adres listede", ak.get("/api/v1/ben/").json().get("uye_tarihi")
+        and len(ak.get("/api/v1/ben/").json()["adresler"]) == 1)
+kontrol("vitrin açılıyor", ak.get("/api/v1/vitrin/").status_code == 200)
+kontrol("ürün açılıyor", ak.get(f"/api/v1/urunler/{bal.urun.slug}/").status_code == 200)
+satisa_ac(bal.urun.slug, "320.00", stok=10)
+sp = ak.post("/api/v1/sepet/kalemler/", {"urun_slug": bal.urun.slug, "miktar": 2}, format="json").json()
+kontrol("sepette adres kendiliğinden seçili", sp["adres"] and sp["adres"]["baslik"] == "Ev", sp.get("adres"))
+sp = ak.patch("/api/v1/sepet/", {"teslim_takvimi_id": takvim.pk}, format="json").json()
+kontrol("teslim günü seçildi, sipariş hazır", sp["siparise_hazir"], sp.get("engel"))
+r = ak.post("/api/v1/siparisler/", {"on_bilgilendirme": True, "mesafeli_satis": True}, format="json")
+kontrol("sipariş verildi (201)", r.status_code == 201, r.content[:200])
+no = r.json()["numara"]
+kontrol("siparişlerim + detay", any(x["numara"] == no for x in ak.get("/api/v1/siparisler/").json())
+        and ak.get(f"/api/v1/siparisler/{no}/").status_code == 200)
+r = ak.post(f"/api/v1/siparisler/{no}/iptal/")
+kontrol("iptal edildi", r.status_code == 200 and r.json()["durum"] == "iptal", r.content[:200])
+
+print("— uygulama akışı: adressiz üye → sepetten adres → sipariş (Ersin'in tıkandığı yol)")
+bk, bu = akis_uyesi("2")
+sp = bk.post("/api/v1/sepet/kalemler/", {"urun_slug": bal.urun.slug, "miktar": 2}, format="json").json()
+kontrol("adressiz: sepette adres yok, sipariş hazır değil", sp["adres"] is None and not sp["siparise_hazir"],
+        sp.get("engel"))
+r = bk.post("/api/v1/adresler/", {"baslik": "Ev", "il": mh.ilce.il_id, "ilce": mh.ilce_id, "mahalle": mh.pk,
+                                   "acik_adres": "Sepetten sk."}, format="json")
+yeni_adres = r.json()["adres"]["id"]
+sp = bk.patch("/api/v1/sepet/", {"adres_id": yeni_adres}, format="json").json()
+kontrol("adres formundan dönünce sepette o adres seçili", sp["adres"] and sp["adres"]["id"] == yeni_adres)
+sp = bk.patch("/api/v1/sepet/", {"teslim_takvimi_id": takvim.pk}, format="json").json()
+r = bk.post("/api/v1/siparisler/", {"on_bilgilendirme": True, "mesafeli_satis": True}, format="json")
+kontrol("adressiz üye uygulamadan çıkmadan sipariş verdi", r.status_code == 201, r.content[:200])
+bk.post(f"/api/v1/siparisler/{r.json()['numara']}/iptal/")
+# Web'den eklenen adres uygulamada da görünür (Ersin'in deneme hesabı böyle).
+wb = Client(); wb.force_login(bu)
+wb.post(reverse("adres_ekle"), {"baslik": "Web", "il": mh.ilce.il_id, "ilce": mh.ilce_id, "mahalle": mh.pk,
+                                 "acik_adres": "Webden sk."})
+kontrol("web'den eklenen adres uygulamanın listesinde",
+        "Web" in [a["baslik"] for a in bk.get("/api/v1/adresler/").json()["adresler"]])
+
+print("— Hesabım: bilgilerim · şifre · çıkış · yeniden giriş")
+r = bk.patch("/api/v1/ben/", {"ad_soyad": "Akış Düzeltildi", "eposta": "akis@ornek.com"}, format="json")
+kontrol("bilgilerim düzeltildi", r.status_code == 200 and r.json()["ad_soyad"] == "Akış Düzeltildi"
+        and r.json()["eposta"] == "akis@ornek.com", r.content[:200])
+bu.refresh_from_db()
+izin_once = bu.duyuru_izni
+r = bk.patch("/api/v1/ben/", {"ad_soyad": ""}, format="json")
+kontrol("boş ad reddedildi (400)", r.status_code == 400 and "ad_soyad" in r.json()["alanlar"], r.content[:200])
+bu.refresh_from_db()
+kontrol("kampanya izni PATCH'te korunuyor", bu.duyuru_izni == izin_once)
+kontrol("şifre değişti", bk.post("/api/v1/sifre/", {"eski_sifre": SIFRE, "yeni_sifre": "Akis-Yeni-2026"},
+                                 format="json").status_code == 200)
+kontrol("çıkış 204", bk.post("/api/v1/cikis/").status_code == 204)
+r = APIClient().post("/api/v1/giris/", {"telefon": bu.telefon, "sifre": "Akis-Yeni-2026"}, format="json")
+kontrol("yeni şifreyle yeniden giriş", r.status_code == 200 and r.json().get("token"), r.content[:200])
+# Şifre değişince web oturumu düşer (Django oturum özeti); yeniden giriliyor.
+wb.force_login(Kullanici.objects.get(pk=bu.pk))
+r = wb.post(reverse("hesabim"), {"bilgiler": "1", "ad_soyad": "Webden Ad", "eposta": ""})
+bu.refresh_from_db()
+kontrol("web Hesabım da aynı kuraldan (ad değişti)", r.status_code == 302 and bu.ad_soyad == "Webden Ad")
+
+# ==========================================================================
 print("— genel")
 cikti = StringIO()
 call_command("makemigrations", "--check", "--dry-run", stdout=cikti)

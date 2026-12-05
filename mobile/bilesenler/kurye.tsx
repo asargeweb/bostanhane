@@ -1,7 +1,7 @@
 // Kurye ekranlarının ortak parçaları: durak kartı, rozetler, harita ve telefon açma.
 // Kurye ayakta, tek elle, güneş altında: yazı büyük, düğmeler parmak boyu.
 
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ApiHatasi } from '../api/istemci';
 import type { Durak } from '../api/turler';
@@ -11,9 +11,14 @@ import { Ileri } from './ikonlar';
 
 export const hataMetni = (e: unknown) => (e instanceof ApiHatasi ? e.message : 'Beklenmeyen bir sorun oldu.');
 
-/** Telefonun haritası; hedef sunucudan (koordinat ya da açık adres, web'deki kuralla aynı). */
-export const haritadaAc = (d: Durak) =>
-  Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(d.harita)}`);
+/**
+ * Telefonun kendi harita uygulaması (tarayıcı değil): Android'de `geo:`, iOS'ta Apple Haritalar.
+ * Hedef sunucudan gelir (koordinat ya da açık adres; web kurye ekranıyla aynı kural).
+ */
+export const haritadaAc = (d: Durak) => {
+  const hedef = encodeURIComponent(d.harita);
+  return Linking.openURL(Platform.OS === 'ios' ? `maps://?daddr=${hedef}` : `geo:0,0?q=${hedef}`);
+};
 
 export const ara = (d: Durak) => Linking.openURL(`tel:+90${d.telefon}`);
 

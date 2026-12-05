@@ -63,6 +63,8 @@ def uye_ciktisi(kullanici, adresler=False):
         "eposta": kullanici.eposta,
         "rol": kullanici.rol,
         "duyuru_izni": kullanici.duyuru_izni,
+        # "Aralık 2026'dan beri üye" için.
+        "uye_tarihi": timezone.localtime(kullanici.olusturuldu).date().isoformat(),
     }
     if adresler:
         veri["adresler"] = [adres_ciktisi(a) for a in

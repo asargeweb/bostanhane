@@ -44,8 +44,11 @@ function ListeModali({ acik, baslik, secenekler, sec, kapat }: {
           onChangeText={setArama}
           placeholder="Ara"
           placeholderTextColor={renk.acikGri}
+          returnKeyType="search"
+          autoCorrect={false}
         />
         <FlatList
+          keyboardDismissMode="on-drag"
           data={gorunen}
           keyExtractor={(s) => String(s.id)}
           keyboardShouldPersistTaps="handled"

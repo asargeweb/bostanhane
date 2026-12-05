@@ -117,14 +117,14 @@ export default function AdreslerimEkrani() {
               key={a.id}
               adres={a}
               kilitli={kilitli}
-              duzenle={() => router.push({ pathname: '/adres', params: { id: String(a.id) } })}
+              duzenle={() => router.push({ pathname: '/adres/[id]', params: { id: String(a.id) } })}
               varsayilanYap={() => islem(() => api.adresVarsayilan(a.id))}
               sil={() => silOnay(a)}
             />
           ))
         )}
         {islemHatasi ? <Text style={st.hata}>{islemHatasi}</Text> : null}
-        <Dugme yazi="Yeni adres ekle" onPress={() => router.push('/adres')} style={{ marginTop: 8 }} />
+        <Dugme yazi="Yeni adres ekle" onPress={() => router.push({ pathname: '/adres/[id]', params: { id: 'yeni' } })} style={{ marginTop: 8 }} />
       </ScrollView>
     </View>
   );

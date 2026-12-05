@@ -27,7 +27,7 @@ from talep.islemler import talep_ac
 from talep.models import Talep, TalepGorseli, gorsel_yuklenebilir_mi
 from siparis.vitrin_araclari import ziyaretci_sepetini_kat
 
-from .islemler import (ZATEN_GELIYORUZ, adres_kapat, adres_kaydet, adres_sonuc_metni,
+from .islemler import (ZATEN_GELIYORUZ, adres_kapat, bilgileri_guncelle, adres_kaydet, adres_sonuc_metni,
                        adres_varsayilan_yap, mahalle_talebi_kaydet)
 from .forms import (AdresFormu, GirisFormu, HesapFormu, KayitFormu, MahallemeGelinFormu,
                     TalepFormu)
@@ -83,15 +83,19 @@ def cikis(request):
 
 @login_required
 def hesabim(request):
-    form = HesapFormu(request.POST if "bilgiler" in request.POST else None,
-                      instance=request.user)
+    form = HesapFormu(instance=request.user)
     sifre_formu = PasswordChangeForm(request.user,
                                      request.POST if "sifre" in request.POST else None)
     if request.method == "POST":
-        if "bilgiler" in request.POST and form.is_valid():
-            form.save()
-            messages.success(request, "Bilgileriniz kaydedildi.")
-            return redirect("hesabim")
+        if "bilgiler" in request.POST:
+            # Kural hesaplar/islemler.py'de; uygulamanın PATCH /ben/ ucu da aynısını çağırıyor.
+            # Web formu işaretsiz kutuyu göndermez: duyuru izni açıkça yazılıyor.
+            veri = {"ad_soyad": request.POST.get("ad_soyad", ""), "eposta": request.POST.get("eposta", ""),
+                    "duyuru_izni": request.POST.get("duyuru_izni", "")}
+            kaydedildi, form = bilgileri_guncelle(request.user, veri)
+            if kaydedildi:
+                messages.success(request, "Bilgileriniz kaydedildi.")
+                return redirect("hesabim")
         if "sifre" in request.POST and sifre_formu.is_valid():
             sifre_formu.save()
             update_session_auth_hash(request, sifre_formu.user)  # oturum kapanmasın

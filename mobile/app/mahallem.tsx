@@ -3,12 +3,11 @@
 // yazarsa kayıt çoğalmaz, zaten gittiğimiz mahalle için kayıt açılmaz — cümlesi olduğu gibi gösterilir.
 
 import { useEffect, useState } from 'react';
-import {
-  KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, View,
-} from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { api, ApiHatasi, SITE } from '../api/istemci';
+import { api, ApiHatasi } from '../api/istemci';
+import { FormKaydirma, Girdi, useSiradakiler } from '../bilesenler/form';
+import { yasalAc } from '../bilesenler/yasal';
 import type { MahalleTalebiCevabi } from '../api/turler';
 import MahalleSecici, { BOS_SECIM, secimTamam } from '../bilesenler/MahalleSecici';
 import type { MahalleSecimi } from '../bilesenler/MahalleSecici';
@@ -19,7 +18,6 @@ import { kose, renk, yazi } from '../tema';
 export default function MahallemEkrani() {
   const router = useRouter();
   const { girisli } = useOturum();
-  const alt = useSafeAreaInsets().bottom;
   const [secim, setSecim] = useState<MahalleSecimi>(BOS_SECIM);
   const [adSoyad, setAdSoyad] = useState('');
   const [telefon, setTelefon] = useState('');
@@ -29,6 +27,7 @@ export default function MahallemEkrani() {
   const [alanHatalari, setAlanHatalari] = useState<Record<string, string[]>>({});
   const [sonuc, setSonuc] = useState<MahalleTalebiCevabi | null>(null);
   const [bekliyor, setBekliyor] = useState(false);
+  const sr = useSiradakiler(3);
 
   // Üyenin bilgileri önceden dolsun; yazmasın.
   useEffect(() => {
@@ -90,53 +89,37 @@ export default function MahallemEkrani() {
   return (
     <View style={{ flex: 1 }}>
       <UstCubuk baslik="Mahallenize gelelim" />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 + alt }} keyboardShouldPersistTaps="handled">
-          <Text style={st.aciklama}>
-            Yeni mahalleye, oradan gelen talebe bakarak açılıyoruz. Mahallenizi bırakın; geldiğimizde ilk size haber verelim.
-          </Text>
+      <FormKaydirma>
+        <Text style={st.aciklama}>
+          Yeni mahalleye, oradan gelen talebe bakarak açılıyoruz. Mahallenizi bırakın; geldiğimizde ilk size haber verelim.
+        </Text>
 
-          <MahalleSecici secim={secim} degisti={setSecim} />
-          {alanHatasi('mahalle')}
-          {alanHatasi('mahalle_adi')}
+        <MahalleSecici secim={secim} degisti={setSecim} />
+        {alanHatasi('mahalle')}
+        {alanHatasi('mahalle_adi')}
 
-          <Text style={st.etiket}>Ad soyad</Text>
-          <TextInput style={st.girdi} value={adSoyad} onChangeText={setAdSoyad} autoComplete="name" />
-          {alanHatasi('ad_soyad')}
+        <Girdi ref={sr.ref(0)} etiket="Ad soyad" value={adSoyad} onChangeText={setAdSoyad} autoComplete="name"
+          autoCapitalize="words" onSubmitEditing={sr.sonraki(0)} hata={alanHatalari.ad_soyad} />
+        <Girdi ref={sr.ref(1)} etiket="Telefon" onek="+90" value={telefon}
+          onChangeText={(t) => setTelefon(t.replace(/\D/g, '').replace(/^0/, '').slice(0, 10))}
+          placeholder="532 111 22 33" keyboardType="phone-pad" maxLength={10}
+          onSubmitEditing={sr.sonraki(1)} hata={alanHatalari.telefon} />
+        <Girdi ref={sr.ref(2)} etiket="E-posta (isteğe bağlı)" value={eposta} onChangeText={setEposta}
+          keyboardType="email-address" autoCapitalize="none" returnKeyType="done" hata={alanHatalari.eposta} />
 
-          <Text style={st.etiket}>Telefon</Text>
-          <View style={[st.girdi, { flexDirection: 'row', alignItems: 'center' }]}>
-            <Text style={st.onek}>+90</Text>
-            <TextInput
-              style={{ flex: 1, fontFamily: yazi.govde, fontSize: 16, color: renk.koyu, minHeight: 50 }}
-              value={telefon}
-              onChangeText={(t) => setTelefon(t.replace(/\D/g, '').replace(/^0/, '').slice(0, 10))}
-              placeholder="532 111 22 33"
-              placeholderTextColor={renk.acikGri}
-              keyboardType="phone-pad"
-              maxLength={10}
-            />
-          </View>
-          {alanHatasi('telefon')}
+        <View style={{ marginTop: 14 }}>
+          <OnayKutusu secili={kvkk} onPress={() => setKvkk(!kvkk)}>
+            <Text style={st.onayYazi}>
+              <Text style={st.onayBag} onPress={() => yasalAc('aydinlatma')}>Aydınlatma metnini</Text>
+              {' '}okudum; mahalleme gelindiğinde bana ulaşılmasını kabul ediyorum.
+            </Text>
+          </OnayKutusu>
+          {alanHatasi('kvkk_onayi')}
+        </View>
 
-          <Text style={st.etiket}>E-posta (isteğe bağlı)</Text>
-          <TextInput style={st.girdi} value={eposta} onChangeText={setEposta} keyboardType="email-address" autoCapitalize="none" />
-          {alanHatasi('eposta')}
-
-          <View style={{ marginTop: 14 }}>
-            <OnayKutusu secili={kvkk} onPress={() => setKvkk(!kvkk)}>
-              <Text style={st.onayYazi}>
-                <Text style={st.onayBag} onPress={() => Linking.openURL(SITE + 'aydinlatma-metni/')}>Aydınlatma metnini</Text>
-                {' '}okudum; mahalleme gelindiğinde bana ulaşılmasını kabul ediyorum.
-              </Text>
-            </OnayKutusu>
-            {alanHatasi('kvkk_onayi')}
-          </View>
-
-          {hata ? <Text style={st.hata}>{hata}</Text> : null}
-          <Dugme yazi="Gönder" onPress={gonder} kapali={!gonderilebilir} bekliyor={bekliyor} style={{ marginTop: 16 }} />
-        </ScrollView>
-      </KeyboardAvoidingView>
+        {hata ? <Text style={st.hata}>{hata}</Text> : null}
+        <Dugme yazi="Gönder" onPress={gonder} kapali={!gonderilebilir} bekliyor={bekliyor} style={{ marginTop: 16 }} />
+      </FormKaydirma>
     </View>
   );
 }
@@ -144,11 +127,6 @@ export default function MahallemEkrani() {
 const st = StyleSheet.create({
   aciklama: { fontFamily: yazi.govde, fontSize: 15, color: renk.koyu, lineHeight: 22 },
   etiket: { fontFamily: yazi.govdeKalin, fontSize: 14, color: renk.koyu, marginTop: 12, marginBottom: 6 },
-  girdi: {
-    minHeight: 52, backgroundColor: renk.beyaz, borderWidth: 1, borderColor: renk.cizgi, borderRadius: kose.kart,
-    paddingHorizontal: 14, fontFamily: yazi.govde, fontSize: 16, color: renk.koyu,
-  },
-  onek: { fontFamily: yazi.govdeKalin, fontSize: 16, color: renk.gri, marginRight: 8 },
   alanHata: { fontFamily: yazi.govdeKalin, fontSize: 13, color: renk.hata, marginTop: 4 },
   hata: { fontFamily: yazi.govdeKalin, fontSize: 14, color: renk.hata, marginTop: 12, lineHeight: 20 },
   onayYazi: { fontFamily: yazi.govde, fontSize: 14, color: renk.koyu, lineHeight: 20 },

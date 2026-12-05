@@ -28,7 +28,7 @@ function Yigin() {
         <Stack.Screen name="urun/[slug]" />
         <Stack.Screen name="siparis/[numara]" />
         <Stack.Screen name="adresler" />
-        <Stack.Screen name="adres" />
+        <Stack.Screen name="adres/[id]" />
         <Stack.Screen name="sifre" />
       </Stack.Protected>
       {/* "Mahallemize gelin" hem girişsiz hem girişli açılır. */}

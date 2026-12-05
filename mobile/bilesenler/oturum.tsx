@@ -13,7 +13,8 @@ type Oturum = {
   uye: Uye | null;
   kurye: boolean;           // rol kurye: müşteri sekmeleri yerine kurye yığını açılır
   girisYap: (telefon: string, sifre: string) => Promise<void>;
-  kayitOl: (bilgi: KayitBilgisi) => Promise<void>;
+  // `sonra`: token yazıldıktan sonra, ekran vitrine geçmeden önce (kayıtta adresi açmak için).
+  kayitOl: (bilgi: KayitBilgisi, sonra?: () => Promise<void>) => Promise<void>;
   cikisYap: () => Promise<void>;
 };
 
@@ -54,10 +55,12 @@ export function OturumSaglayici({ children }: { children: ReactNode }) {
   }, []);
 
   // Kayıt da token döndürüyor: üye ayrıca giriş yapmadan doğrudan vitrine geçer.
-  const kayitOl = useCallback(async (bilgi: KayitBilgisi) => {
+  const kayitOl = useCallback(async (bilgi: KayitBilgisi, sonra?: () => Promise<void>) => {
     const cevap = await api.kayit(bilgi);
     await tokenYaz(cevap.token);
     await rolYaz(cevap.uye.rol);
+    // Üyelik açıldı; bundan sonraki adım (adres) başarısız olsa da oturum açılır.
+    await sonra?.().catch(() => {});
     setRol(cevap.uye.rol);
     setUye(cevap.uye);
     setGirisli(true);

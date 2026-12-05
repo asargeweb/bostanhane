@@ -26,7 +26,7 @@ from core.models import Il, Ilce, Mahalle, SatisAyarlari
 from django.contrib.auth.forms import PasswordChangeForm
 
 from hesaplar.forms import GirisFormu, KayitFormu, MahallemeGelinFormu
-from hesaplar.islemler import (adres_kapat, adres_kaydet, adres_sonuc_metni,
+from hesaplar.islemler import (adres_kapat, adres_kaydet, bilgileri_guncelle, adres_sonuc_metni,
                                adres_varsayilan_yap, mahalle_talebi_kaydet)
 from hesaplar.models import Adres, Rol
 from katalog.models import Kategori
@@ -182,8 +182,14 @@ def cikis(request):
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-@api_view(["GET"])
+@api_view(["GET", "PATCH"])
 def ben(request):
+    """GET: üye ve adresleri. PATCH: ad soyad / e-posta düzeltme (Hesabım → Bilgilerim)."""
+    if request.method == "PATCH":
+        kaydedildi, form = bilgileri_guncelle(request.user, dict(request.data))
+        if not kaydedildi:
+            return form_hatasi(form)
+        request.user.refresh_from_db()
     return Response(cikti.uye_ciktisi(request.user, adresler=True))
 
 
