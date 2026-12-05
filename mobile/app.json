@@ -42,7 +42,16 @@
           "recordAudioAndroid": false
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "./eklentiler/imza.js",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "backgroundColor": "#F6F3EA"
+        }
+      ]
     ],
     "scheme": "bostanhane",
     "owner": "myasweb",

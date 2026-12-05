@@ -93,6 +93,14 @@ Yönetici bir siparişle ilgili müşteriye not yazabilsin (A2 altyapısı üzer
 
 ---
 
+### B6. Uygulama çökme kaydı · E · yayından sonra
+Şimdilik hiçbir şey kurulmadı (karar 05.12, talimat -6): üçüncü taraf izleyici yok, kendi
+sunucumuza hata bildirimi yok. Uygulama Play'de yayına çıkınca çökme ve donma kayıtları
+Play Console → Android vitals'ta kendiliğinden görünür; oraya bakılacak. Gerçekten gerekirse
+o zaman konuşulur.
+
+---
+
 ## C — Büyürken
 
 ### C1. Kargo kanalı · C + CC · büyük

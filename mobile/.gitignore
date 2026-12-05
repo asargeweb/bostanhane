@@ -42,3 +42,8 @@ yarn-error.*
 
 # Bostanhane
 .env
+
+# Play yukleme anahtari ve sifresi (talimat 05.12-6): asla git'e girmesin
+*.keystore
+*.jks
+keystore.properties
