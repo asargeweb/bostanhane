@@ -31,7 +31,7 @@ from hesaplar.islemler import (adres_kapat, adres_kaydet, adres_sonuc_metni,
 from hesaplar.models import Adres, Rol
 from katalog.models import Kategori
 from katalog.views import vitrindeki_kayitlar
-from lojistik.islemler import (ULASILAMADI_SEBEPLERI, bugunun_rotalari, duraklari_sirala,
+from lojistik.islemler import (TESLIM_EDILECEK, ULASILAMADI_SEBEPLERI, bugunun_rotalari, duraklari_sirala,
                                dunden_kalanlar, gorulebilen_rotalar, rota_siparisleri,
                                teslim_kaydet, ulasilamadi_yaz, yola_cikar)
 from siparis.islemler import OdemeAlinamadi, musteri_iptal, siparis_ver
@@ -549,10 +549,15 @@ def kurye_yola_cik(request, takvim_id):
     return Response({"yola_cikan": len(yola_cikar(takvim))})
 
 
-@api_view(["POST"])
+@api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated, KuryeIzni])
 def kurye_teslim(request, numara):
+    """GET: tek durak (uygulamanın teslim ekranı). POST: teslim ettim (isteğe bağlı teslim_kodu)."""
     siparis = _kurye_siparisi(request, numara)
+    if request.method == "GET":
+        veri = cikti.durak_ciktisi(siparis)
+        veri["teslim_edilebilir"] = siparis.durum in TESLIM_EDILECEK
+        return Response(veri)
     try:
         teslim_kaydet(siparis, teslim_kodu=request.data.get("teslim_kodu"))
     except ValidationError as e:

@@ -387,6 +387,13 @@ kontrol("başka kuryeye atanmış rota 404", kc2.get(f"/api/v1/kurye/rota/{takvi
 takvim.kurye = None; takvim.save(update_fields=["kurye"])
 
 bildirim_once = Bildirim.objects.count()
+r = kc2.get(f"/api/v1/kurye/teslim/{yakin}/")
+kontrol("tek durak (GET): harita, mühür listesi, teslim edilebilir",
+        r.status_code == 200 and r.json()["harita"] == "37.680000,31.720000"
+        and "paketler" in r.json() and r.json()["teslim_edilebilir"], r.content[:300])
+kontrol("koordinatsız durakta harita = açık adres",
+        "Mahallesi" in kc2.get(f"/api/v1/kurye/teslim/{konumsuz}/").json()["harita"])
+kontrol("üye tek durağı okuyamaz (403)", c.get(f"/api/v1/kurye/teslim/{yakin}/").status_code == 403)
 r = kc2.post(f"/api/v1/kurye/rota/{takvim.pk}/yola-cik/")
 kontrol("yola çık: 3 sipariş", r.status_code == 200 and r.json()["yola_cikan"] == 3, r.content[:200])
 kontrol("yola çıkış bildirimleri gitti", Bildirim.objects.count() >= bildirim_once + 3)

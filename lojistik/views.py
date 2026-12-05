@@ -21,7 +21,7 @@ from hesaplar.models import Rol
 from siparis.models import Siparis
 
 from .islemler import (TESLIM_EDILECEK, ULASILAMADI, ULASILAMADI_SEBEPLERI, bugunun_rotalari,
-                       duraklari_sirala, dunden_kalanlar, rota_siparisleri, teslim_kaydet,
+                       duraklari_sirala, dunden_kalanlar, harita_sorgusu, rota_siparisleri, teslim_kaydet,
                        ulasilamadi_mi, ulasilamadi_yaz, yola_cikar)
 from .islemler import gorulebilen_rotalar as _rotalar
 
@@ -83,11 +83,7 @@ def _kuryenin_siparisi(request, numara):
 @kurye_gerekli
 def teslim(request, numara):
     siparis = _kuryenin_siparisi(request, numara)
-    if siparis.teslim_enlem is not None and siparis.teslim_boylam is not None:
-        harita = f"{siparis.teslim_enlem},{siparis.teslim_boylam}"
-    else:
-        harita = (f"{siparis.teslim_acik_adres}, {siparis.teslim_mahalle} Mahallesi, "
-                  f"{siparis.teslim_ilce}, {siparis.teslim_il}")
+    harita = harita_sorgusu(siparis)
     notlar = [satir for satir in siparis.ic_not.splitlines() if ULASILAMADI in satir]
     return render(request, "kurye/teslim.html", {
         "siparis": siparis,

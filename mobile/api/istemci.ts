@@ -3,7 +3,7 @@
 
 import * as SecureStore from 'expo-secure-store';
 import type {
-  Adres, AdresCevabi, AdresGirdisi, Cografya, GirisCevabi, HizmetAlani, KayitBilgisi, MahalleTalebi, MahalleTalebiCevabi, Uye, Sepet, Siparis, SiparisOzet, UrunDetay, Vitrin,
+  Adres, AdresCevabi, AdresGirdisi, Cografya, Durak, KuryeBugun, KuryeRota, GirisCevabi, HizmetAlani, KayitBilgisi, MahalleTalebi, MahalleTalebiCevabi, Uye, Sepet, Siparis, SiparisOzet, UrunDetay, Vitrin,
 } from './turler';
 
 // www. ile: çıplak alan adı yönlendirmesi yolu atıyor (/api/v1/... ana sayfaya düşüyor).
@@ -32,6 +32,13 @@ export function oturumDusunce(isle: (() => void) | null) {
 export const tokenOku = () => SecureStore.getItemAsync(TOKEN_ANAHTARI);
 export const tokenYaz = (t: string) => SecureStore.setItemAsync(TOKEN_ANAHTARI, t);
 export const tokenSil = () => SecureStore.deleteItemAsync(TOKEN_ANAHTARI);
+
+// Rol telefonda da tutulur: uygulama açılırken (ağ yokken bile) kurye mi müşteri mi, hangi yığın
+// açılacağı bilinsin. Yetki sunucuda; bu yalnızca hangi ekranın gösterileceği.
+const ROL_ANAHTARI = 'bostanhane_rol';
+export const rolOku = () => SecureStore.getItemAsync(ROL_ANAHTARI);
+export const rolYaz = (r: string) => SecureStore.setItemAsync(ROL_ANAHTARI, r);
+export const rolSil = () => SecureStore.deleteItemAsync(ROL_ANAHTARI);
 
 // Kayıtta seçilen mahalle: ilk adres formu onunla açılsın (sunucuya kayıtla gitmiyor).
 // Adres kaydedilince ya da çıkışta silinir.
@@ -69,6 +76,7 @@ async function istek<T>(yol: string, secenek: { yontem?: string; govde?: unknown
 
   if (cevap.status === 401 && token) {
     await tokenSil();
+    await rolSil();
     oturumDustu?.();
   }
   if (!cevap.ok) {
@@ -115,6 +123,18 @@ export const api = {
   siparis: (numara: string) => istek<Siparis>(`siparisler/${encodeURIComponent(numara)}/`),
   siparisIptal: (numara: string) =>
     istek<Siparis>(`siparisler/${encodeURIComponent(numara)}/iptal/`, { yontem: 'POST' }),
+  // Kurye (rol: kurye). Sıra sunucuda (lojistik/islemler.duraklari_sirala): web ile aynı.
+  kuryeBugun: () => istek<KuryeBugun>('kurye/bugun/'),
+  kuryeRota: (takvimId: number) => istek<KuryeRota>(`kurye/rota/${takvimId}/`),
+  kuryeYolaCik: (takvimId: number) =>
+    istek<{ yola_cikan: number }>(`kurye/rota/${takvimId}/yola-cik/`, { yontem: 'POST' }),
+  kuryeDurak: (numara: string) => istek<Durak>(`kurye/teslim/${encodeURIComponent(numara)}/`),
+  kuryeTeslim: (numara: string, teslim_kodu?: string) =>
+    istek<Durak>(`kurye/teslim/${encodeURIComponent(numara)}/`, {
+      yontem: 'POST', govde: teslim_kodu ? { teslim_kodu } : {},
+    }),
+  kuryeUlasilamadi: (numara: string, sebep: string) =>
+    istek<Durak>(`kurye/teslim/${encodeURIComponent(numara)}/ulasilamadi/`, { yontem: 'POST', govde: { sebep } }),
   teslimOnayi: (numara: string) =>
     istek<Siparis>(`siparisler/${encodeURIComponent(numara)}/teslim-onayi/`, { yontem: 'POST' }),
 };

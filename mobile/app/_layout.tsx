@@ -7,27 +7,32 @@ import { OturumSaglayici, useOturum } from '../bilesenler/oturum';
 import { renk } from '../tema';
 
 function Yigin() {
-  const { hazir, girisli } = useOturum();
+  const { hazir, girisli, kurye } = useOturum();
   // Token kasadan okunana kadar ekran seçilmez: girişli kişi bir an giriş ekranını görmesin.
   if (!hazir) return null;
+  // Sıra önemli: korunan bir ekran kapanınca yönlendirici açık olan ilk ekrana gider.
+  // Kurye girince kurye yığını, üye girince sekmeler; "mahallem" bu yüzden en sonda.
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: renk.krem } }}>
-      {/* Girişsiz kişi yalnızca giriş ekranını, girişli kişi geri kalanı görür. */}
+      {/* Girişsiz kişi yalnızca giriş ve kayıt ekranını görür. */}
       <Stack.Protected guard={!girisli}>
         <Stack.Screen name="giris" />
         <Stack.Screen name="kayit" />
       </Stack.Protected>
-      {/* "Mahallemize gelin" hem girişsiz hem girişli açılır. */}
-      <Stack.Screen name="mahallem" />
-      <Stack.Protected guard={girisli}>
+      {/* Kurye ayrı yığında (kurye/): kendi alt menüsü, müşteri ekranlarıyla karışmaz. */}
+      <Stack.Protected guard={girisli && kurye}>
+        <Stack.Screen name="kurye" />
+      </Stack.Protected>
+      <Stack.Protected guard={girisli && !kurye}>
         <Stack.Screen name="(sekmeler)" />
         <Stack.Screen name="urun/[slug]" />
         <Stack.Screen name="siparis/[numara]" />
         <Stack.Screen name="adresler" />
         <Stack.Screen name="adres" />
         <Stack.Screen name="sifre" />
-        <Stack.Screen name="kurye/index" />
       </Stack.Protected>
+      {/* "Mahallemize gelin" hem girişsiz hem girişli açılır. */}
+      <Stack.Screen name="mahallem" />
     </Stack>
   );
 }

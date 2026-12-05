@@ -65,6 +65,14 @@ def ulasilamadi_mi(siparis):
     return siparis.ulasilamadi_sayisi > 0 or ULASILAMADI in (siparis.ic_not or "")
 
 
+def harita_sorgusu(siparis):
+    """Navigasyona verilecek hedef: iğne varsa koordinat, yoksa açık adres. Web ve uygulama aynısını kullanır."""
+    if siparis.teslim_enlem is not None and siparis.teslim_boylam is not None:
+        return f"{siparis.teslim_enlem},{siparis.teslim_boylam}"
+    return (f"{siparis.teslim_acik_adres}, {siparis.teslim_mahalle} Mahallesi, "
+            f"{siparis.teslim_ilce}, {siparis.teslim_il}")
+
+
 def dunden_kalanlar(kullanici, magaza):
     """
     Teslim günü geçmiş ama hâlâ "Paketlendi" ya da "Yolda" duran siparişler.

@@ -199,3 +199,52 @@ export type MahalleTalebi = {
 };
 
 export type MahalleTalebiCevabi = { sonuc: 'alindi' | 'zaten_var' | 'zaten_geliyoruz'; mesaj: string };
+
+// -- kurye ----------------------------------------------------------------------
+export type KuryeRotaOzet = {
+  takvim_id: number;
+  mahalle: string;
+  tarih: string;
+  sira: number;
+  kurye: string | null;
+  bekleyen: number | null;
+  teslim_edilen: number | null;
+  toplanmadi: number | null;
+};
+
+export type Durak = {
+  numara: string;
+  durum: string;
+  durum_metni: string;
+  ad_soyad: string;
+  telefon: string;
+  acik_adres: string;
+  mahalle: string;
+  ilce: string;
+  tarif: string;
+  harita: string;
+  enlem: string | null;
+  boylam: string | null;
+  paket_sayisi: number | null;
+  tutar: string;
+  ulasilamadi: boolean;
+  ulasilamadi_sayisi: number;
+  teslim_tarihi: string | null;
+  paketler: { muhur_no: string }[];
+  eksik_kalemler: { urun_adi: string; bulunamadi: boolean }[];
+  teslim_edilebilir?: boolean;
+  kodla_onaylandi?: boolean;
+};
+
+export type KuryeBugun = {
+  tarih: string;
+  rotalar: KuryeRotaOzet[];
+  dunden_kalanlar: Durak[];
+  ulasilamadi_sebepleri: { anahtar: string; ad: string }[];
+};
+
+export type KuryeRota = KuryeRotaOzet & {
+  sira_kaynagi: string;
+  yola_cikacak: number;
+  duraklar: Durak[];
+};

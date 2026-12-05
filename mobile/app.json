@@ -26,7 +26,14 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Kurye, müşterinin teslim kodunu (QR) okutmak için kamerayı kullanır.",
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "scheme": "bostanhane",
     "owner": "myasweb",

@@ -280,7 +280,7 @@ def rota_ozet_ciktisi(takvim):
 
 def durak_ciktisi(siparis):
     """Kuryenin kapıda ihtiyaç duyduğu her şey. Tutar yalnızca müşteri sorarsa diye."""
-    from lojistik.islemler import ulasilamadi_mi
+    from lojistik.islemler import harita_sorgusu, ulasilamadi_mi
     return {
         "numara": siparis.numara,
         "durum": siparis.durum,
@@ -290,6 +290,9 @@ def durak_ciktisi(siparis):
         "acik_adres": siparis.teslim_acik_adres,
         "mahalle": siparis.teslim_mahalle,
         "tarif": siparis.teslim_tarif,
+        "ilce": siparis.teslim_ilce,
+        # Navigasyon düğmesi bunu telefonun haritasına verir (web kurye ekranıyla aynı kural).
+        "harita": harita_sorgusu(siparis),
         "enlem": None if siparis.teslim_enlem is None else str(siparis.teslim_enlem),
         "boylam": None if siparis.teslim_boylam is None else str(siparis.teslim_boylam),
         "paket_sayisi": getattr(siparis, "paket", None),
