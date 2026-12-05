@@ -20,7 +20,7 @@ from django.core.checks import register
 class CoreConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "core"
-    verbose_name = "Çekirdek"
+    verbose_name = "Mağaza ve teslimat"
 
 
 @register()

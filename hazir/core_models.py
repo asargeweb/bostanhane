@@ -423,8 +423,8 @@ class IlgiKaydi(ZamanDamgali):
     haber_verildi = models.BooleanField("haber verildi", default=False)
 
     class Meta:
-        verbose_name = "ilgi kaydı"
-        verbose_name_plural = "ilgi kayıtları"
+        verbose_name = "mahalle talebi"
+        verbose_name_plural = "mahalle talepleri"
         ordering = ["-olusturuldu"]
 
     def __str__(self):

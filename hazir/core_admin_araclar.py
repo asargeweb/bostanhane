@@ -142,3 +142,26 @@ class MagazaKisitliAdmin:
                 if getattr(nesne, "magaza_id", None) is None:
                     nesne.magaza = magaza
         super().save_model(request, nesne, form, degisti)
+
+
+# ==========================================================================
+# MENÜ SADELİĞİ — yalnızca görünürlük; yetki ve kayıt aynı kalır
+# ==========================================================================
+# `get_model_perms` boş dönerse Django satırı sol menüden ve ana sayfadan kaldırır.
+# Model kayıtlı kalır: adres çalışır, başka ekranların arama kutuları
+# (autocomplete) bozulmaz — kaydı kaldırmak `admin.E039` hatası verir.
+# Yetki denetimi (has_view_permission vb.) değişmez.
+class MenudeGizli:
+    """Günlük işte açılmayan liste: kimsenin menüsünde görünmez."""
+
+    def get_model_perms(self, request):
+        return {}
+
+
+class YalnizSuperAdmine:
+    """Bir kez kurulan, değişmeyen liste: menüde yalnız süper admine görünür."""
+
+    def get_model_perms(self, request):
+        if request.user.is_superuser:
+            return super().get_model_perms(request)
+        return {}

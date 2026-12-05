@@ -16,7 +16,12 @@ Günlük iş burada yürür.
 from django.contrib import admin
 from django.utils import timezone
 
-from .admin_araclar import MagazaKisitliAdmin, tum_magazalari_gorur
+from django.contrib.auth.admin import GroupAdmin
+from django.contrib.auth.models import Group
+from rest_framework.authtoken.admin import TokenAdmin
+from rest_framework.authtoken.models import TokenProxy
+
+from .admin_araclar import MagazaKisitliAdmin, MenudeGizli, YalnizSuperAdmine, tum_magazalari_gorur
 from .araclar import para_yaz
 from .models import (
     HaftalikTeslimGunu, HizmetMahallesi, Il, Ilce, IlgiKaydi,
@@ -29,10 +34,44 @@ admin.site.index_title = "Yönetim paneli"
 
 
 # ==========================================================================
+# MENÜ SIRASI — işe göre, alfabeye göre değil
+# ==========================================================================
+# Sabah panele giren kişi önce siparişleri ve günü görsün. Listede olmayan bölüm
+# (ör. ileride eklenecek uygulama) sona, kendi adına göre dizilir.
+MENU_SIRASI = ["siparis", "core", "katalog", "talep", "odeme", "bildirim", "hesaplar"]
+_django_app_listesi = admin.site.get_app_list
+
+
+def _ise_gore_sirala(request, app_label=None):
+    sira = {ad: i for i, ad in enumerate(MENU_SIRASI)}
+    return sorted(_django_app_listesi(request, app_label),
+                  key=lambda b: (sira.get(b["app_label"], len(sira)), b["name"]))
+
+
+admin.site.get_app_list = _ise_gore_sirala
+
+
+# Gruplar: yetkiler rolle veriliyor (roller_kur), elle grup açan yok. Simgeler: uygulama
+# girişinin anahtarları; kendiliğinden oluşuyor. İkisi de kayıtlı kalıyor, menüde yok.
+admin.site.unregister(Group)
+admin.site.unregister(TokenProxy)
+
+
+@admin.register(Group)
+class GrupAdmin(MenudeGizli, GroupAdmin):
+    pass
+
+
+@admin.register(TokenProxy)
+class SimgeAdmin(MenudeGizli, TokenAdmin):
+    pass
+
+
+# ==========================================================================
 # COĞRAFYA
 # ==========================================================================
 @admin.register(Il)
-class IlAdmin(admin.ModelAdmin):
+class IlAdmin(YalnizSuperAdmine, admin.ModelAdmin):
     list_display = ("plaka", "ad", "ilce_adedi", "mahalle_adedi")
     search_fields = ("ad",)
     ordering = ("plaka",)
@@ -48,7 +87,7 @@ class IlAdmin(admin.ModelAdmin):
 
 
 @admin.register(Ilce)
-class IlceAdmin(admin.ModelAdmin):
+class IlceAdmin(YalnizSuperAdmine, admin.ModelAdmin):
     list_display = ("ad", "il", "mahalle_adedi", "hizmet_adedi")
     list_filter = ("il",)
     search_fields = ("ad", "il__ad")
@@ -65,7 +104,7 @@ class IlceAdmin(admin.ModelAdmin):
 
 
 @admin.register(Mahalle)
-class MahalleAdmin(admin.ModelAdmin):
+class MahalleAdmin(YalnizSuperAdmine, admin.ModelAdmin):
     list_display = ("ad", "ilce", "il_adi", "tip", "nufus_gosterim",
                     "posta_kodu", "hizmet_durumu")
     list_filter = ("tip", "ilce__il", "ilce")

@@ -15,11 +15,14 @@ anlamaya yarar.
 Paketleme ve kurye ekranları ayrı yazılacak (Adım 6); burası yönetici gözü.
 """
 
+from datetime import timedelta
+
 from django.contrib import admin
+from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
-from core.admin_araclar import MagazaKisitliAdmin
+from core.admin_araclar import MagazaKisitliAdmin, MenudeGizli
 from core.araclar import para_yaz as para   # 42,90 ₺ — tek biçimleyici, core/araclar.py'de
 
 from .models import Paket, Sepet, SepetKalemi, Siparis, SiparisKalemi
@@ -44,7 +47,7 @@ class SepetKalemiSatiri(admin.TabularInline):
 
 
 @admin.register(Sepet)
-class SepetAdmin(MagazaKisitliAdmin, admin.ModelAdmin):
+class SepetAdmin(MenudeGizli, MagazaKisitliAdmin, admin.ModelAdmin):
     magaza_yolu = "magaza"
 
     list_display = ("sahip", "magaza", "kalem_adedi", "ara_toplam_gosterim",
@@ -75,6 +78,32 @@ class SepetAdmin(MagazaKisitliAdmin, admin.ModelAdmin):
 # ==========================================================================
 # SİPARİŞ
 # ==========================================================================
+class TeslimGunu(admin.SimpleListFilter):
+    """
+    "Hangi gün ne çıkacak" süzgeci. Depo listeye teslim gününe göre bakıyor,
+    siparişin verildiği güne göre değil. Yalnızca süzgeç: sorgu kuralı aynı.
+    """
+
+    title = "teslim günü"
+    parameter_name = "teslim"
+
+    def lookups(self, request, model_admin):
+        return [("bugun", "Bugün"), ("yarin", "Yarın"), ("hafta", "Bu hafta")]
+
+    def queryset(self, request, sorgu):
+        bugun = timezone.localdate()
+        deger = self.value()
+        if deger == "bugun":
+            return sorgu.filter(teslim_takvimi__tarih=bugun)
+        if deger == "yarin":
+            return sorgu.filter(teslim_takvimi__tarih=bugun + timedelta(days=1))
+        if deger == "hafta":
+            # Bugünden pazara kadar (Türkiye'de hafta pazartesi başlar).
+            pazar = bugun + timedelta(days=6 - bugun.weekday())
+            return sorgu.filter(teslim_takvimi__tarih__range=(bugun, pazar))
+        return sorgu
+
+
 class TalepDurumu(admin.SimpleListFilter):
     """
     "Müşteri sorun bildirmiş mi?" süzgeci.
@@ -156,13 +185,14 @@ class SiparisAdmin(MagazaKisitliAdmin, admin.ModelAdmin):
     magaza_yolu = "magaza"
 
     list_display = ("numara", "uye_adi", "teslim_bilgisi", "kalem_adedi",
-                    "toplam_gosterim", "durum", "odeme_durumu", "deneme")
-    list_filter = (TalepDurumu, "durum", "odeme_durumu", "kanal", "test_siparisi",
+                    "toplam_gosterim", "durum", "odeme_durumu", "muhur", "deneme")
+    list_filter = (TeslimGunu, TalepDurumu, "durum", "odeme_durumu", "kanal", "test_siparisi",
                    "magaza", "teslim_takvimi__tarih")
     search_fields = ("numara", "uye__ad_soyad", "uye__telefon", "teslim_acik_adres")
     list_select_related = ("uye", "magaza", "teslim_takvimi",
                            "teslim_takvimi__hizmet_mahallesi__mahalle")
-    date_hierarchy = "olusturuldu"
+    # Tarih şeridi teslim gününe göre: depo "hangi gün ne çıkacak" diye bakıyor.
+    date_hierarchy = "teslim_takvimi__tarih"
     inlines = [SiparisKalemiSatiri, PaketSatiri]
     readonly_fields = ("numara", "uye", "magaza", "teslim_takvimi", "kanal",
                        "ara_toplam", "teslimat_ucreti", "toplam", "provizyon_tutari",
@@ -209,6 +239,15 @@ class SiparisAdmin(MagazaKisitliAdmin, admin.ModelAdmin):
     @admin.display(description="toplam", ordering="toplam")
     def toplam_gosterim(self, nesne):
         return para(nesne.toplam)
+
+    @admin.display(description="mühür")
+    def muhur(self, nesne):
+        # paketler get_queryset'te önceden çekiliyor; satır başına sorgu yok.
+        return ", ".join(p.muhur_no for p in nesne.paketler.all()) or "—"
+
+    def get_queryset(self, request):
+        # Mağaza kısıtı üst sınıfta (MagazaKisitliAdmin); burada yalnız önden çekme.
+        return super().get_queryset(request).prefetch_related("paketler")
 
     @admin.display(description="deneme", boolean=True, ordering="test_siparisi")
     def deneme(self, nesne):

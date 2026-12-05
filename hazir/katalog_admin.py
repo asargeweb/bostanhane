@@ -23,7 +23,7 @@ from django.db.models.functions import Coalesce
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
-from core.admin_araclar import MagazaKisitliAdmin
+from core.admin_araclar import MagazaKisitliAdmin, YalnizSuperAdmine
 from core.araclar import para_yaz
 
 from .models import Birim, Kategori, MagazaUrun, StokHareketi, Urun
@@ -42,7 +42,7 @@ class KategoriAdmin(admin.ModelAdmin):
 
 
 @admin.register(Birim)
-class BirimAdmin(admin.ModelAdmin):
+class BirimAdmin(YalnizSuperAdmine, admin.ModelAdmin):
     list_display = ("ad", "kisaltma", "kesirli", "urun_adedi", "sira", "aktif")
     list_editable = ("kisaltma", "kesirli", "sira", "aktif")
     search_fields = ("ad", "kisaltma")
