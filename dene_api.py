@@ -485,6 +485,8 @@ durak = next(d for d in kc2.get(f"/api/v1/kurye/rota/{takvim.pk}/").json()["dura
 kontrol("kurye durağında mühür no", durak["paketler"] == [{"muhur_no": m1[0]}], durak.get("paketler"))
 kontrol("müşteri detayında mühür no",
         c.get(f"/api/v1/siparisler/{p1}/").json()["paketler"] == [{"muhur_no": m1[0]}])
+kontrol("web kurye teslim ekranında mühür no",
+        m1[0] in wk.get(reverse("kurye_teslim", args=[p1])).content.decode())
 
 # ==========================================================================
 print("— coğrafya ve mahalle talebi (girişsiz)")

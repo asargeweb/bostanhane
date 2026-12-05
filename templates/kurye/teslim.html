@@ -20,6 +20,13 @@
      href="https://www.google.com/maps/search/?api=1&query={{ harita|urlencode }}">🗺 Haritada aç</a>
 </div>
 
+{# Kapıda müşteriyle birlikte bakılır: mühürdeki numara bununla aynı ve sağlam mı. #}
+<div class="blok">
+  <div class="etiket">Mühür</div>
+  {% for paket in siparis.paketler.all %}<div class="adres"><b>{{ paket.muhur_no }}</b></div>
+  {% empty %}<div class="adres">Paket henüz mühürlenmedi.</div>{% endfor %}
+</div>
+
 {% for not_satiri in ulasilamadi_notlari %}<div class="not">⚠ {{ not_satiri }}</div>{% endfor %}
 
 <div class="blok">
