@@ -368,6 +368,28 @@ def urun_anahtar(request, pk):
     return _urun_cevabi(request, kayit, hata=hata, mesaj=mesaj)
 
 
+@panel_gerekli
+@require_POST
+def urun_stok(request, pk):
+    """
+    Stok ekleme (mal kabul). Satışta stok kendiliğinden düşüyor; telefondan yalnız
+    artırılır. Kural Ürünler listesindeki “ekle / çıkar” ile ortak (katalog/admin.py).
+    Fire ve sayım düzeltmesi masaüstü panelinde.
+    """
+    from katalog.admin import stok_hareketi_isle
+    from katalog.models import StokHareketi
+
+    kayit = _urun_bul(request, pk)
+    metin = request.POST.get("miktar", "").strip()
+    once = kayit.stok
+    hata = stok_hareketi_isle(kayit, metin, StokHareketi.Tur.MAL_KABUL, request.user)
+    kayit.refresh_from_db()
+    if hata is None and kayit.stok == once:
+        hata = "Eklenecek miktarı yazın."
+    return _urun_cevabi(request, kayit, hata=hata,
+                        mesaj=f"{kayit.urun.ad}: stoğa eklendi.")
+
+
 # ==========================================================================
 # DAHA FAZLASI
 # ==========================================================================

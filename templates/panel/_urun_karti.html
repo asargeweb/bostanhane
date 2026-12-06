@@ -11,7 +11,22 @@
     <span class="tl">₺</span>
     <button type="submit" class="kaydet">Kaydet</button>
   </form>
-  <div class="anahtarlar">
+  <div class="alt-sira">
+    {# Stok: satıldıkça kendiliğinden düşer; buradan yalnız eklenir (mal kabul). #}
+    <details class="stok{% if mu.stok is not None and mu.stok <= 0 %} bitti{% endif %}">
+      <summary>
+        <span class="stok-sayi"><small>stok</small>{% if mu.stok is None %}sınırsız{% else %}{{ mu.stok|miktar:mu.urun.birim.kisaltma }}{% endif %}</span>
+        <span class="arti" aria-hidden="true">+</span>
+      </summary>
+      <form class="stok-form" method="post" action="{% url 'panel_urun_stok' mu.pk %}">
+        {% csrf_token %}
+        <label class="gizli" for="stok-{{ mu.pk }}">{{ mu.urun.ad }} stoğuna eklenecek miktar</label>
+        <input id="stok-{{ mu.pk }}" name="miktar" inputmode="decimal" autocomplete="off" enterkeyhint="done"
+               placeholder="eklenecek {{ mu.urun.birim.kisaltma }}">
+        <button type="submit" class="kaydet-stok">Ekle</button>
+        {% if mu.stok is None %}<small class="ince">Eklerseniz stok takibi başlar; satıldıkça düşer.</small>{% endif %}
+      </form>
+    </details>
     <form method="post" action="{% url 'panel_urun_anahtar' mu.pk %}">{% csrf_token %}
       <input type="hidden" name="alan" value="tezgah">
       <button type="submit" class="anahtar{% if mu.aktif %} acik{% endif %}" aria-pressed="{% if mu.aktif %}true{% else %}false{% endif %}">Tezgâhta</button>

@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Karla:wght@400;700&display=swap">
 <link rel="stylesheet" href="{% static 'panel/panel.css' %}">
 </head>
-<body>
+<body class="sekme-{{ sekme }}">
 <header class="ust">
   <a class="marka" href="{% url 'panel' %}">bostanhane</a>
   <span class="magaza">{{ request.magaza.ad }}</span>

@@ -192,6 +192,39 @@ mu_bey.refresh_from_db()
 kontrol("tükendi anahtarı çalışıyor", mu_bey.durum != durum_once, mu_bey.durum)
 MagazaUrun.objects.filter(pk=mu_bey.pk).update(durum=durum_once)
 
+print("— stok: görünüyor, eklenebiliyor (mal kabul defteri)")
+from katalog.models import StokHareketi
+govde = c_my.get("/panel/urunler/").content.decode()
+kontrol("kartta stok satırı var", "stok-sayi" in govde and "/stok/" in govde)
+stok_once = mu_bey.stok
+son_hareket = StokHareketi.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
+ekle = "3" if not mu_bey.urun.birim.kesirli else "2,5"
+r = c_my.post(f"/panel/urun/{mu_bey.pk}/stok/", {"miktar": ekle}, HTTP_X_REQUESTED_WITH="fetch")
+mu_bey.refresh_from_db()
+beklenen = (stok_once or Decimal("0")) + Decimal(ekle.replace(",", "."))
+yeni_h = StokHareketi.objects.filter(pk__gt=son_hareket, magaza_urun=mu_bey)
+kontrol("stok eklendi ve MagazaUrun'a yazıldı", r.status_code == 200 and mu_bey.stok == beklenen,
+        (r.status_code, mu_bey.stok, beklenen))
+kontrol("defterde mal kabul hareketi var", yeni_h.filter(tur=StokHareketi.Tur.MAL_KABUL).count() == 1)
+kontrol("cevaptaki kart yeni stoğu gösteriyor", "stok-sayi" in r.json()["kart"] and "sınırsız" not in r.json()["kart"])
+r = c_my.post(f"/panel/urun/{mu_bey.pk}/stok/", {"miktar": "abc"}, HTTP_X_REQUESTED_WITH="fetch")
+kontrol("bozuk miktar reddediliyor", r.status_code == 400)
+r = c_my.post(f"/panel/urun/{mu_bey.pk}/stok/", {"miktar": ""}, HTTP_X_REQUESTED_WITH="fetch")
+kontrol("boş miktar reddediliyor", r.status_code == 400)
+tam = MagazaUrun.objects.filter(magaza=m, urun__birim__kesirli=False).first()
+if tam:
+    r = c_my.post(f"/panel/urun/{tam.pk}/stok/", {"miktar": "1,5"}, HTTP_X_REQUESTED_WITH="fetch")
+    kontrol("kesirli olmayan birime kesirli miktar girilmiyor", r.status_code == 400, r.content[:120])
+# yerel veri eski hâline
+yeni_h.delete()
+MagazaUrun.objects.filter(pk=mu_bey.pk).update(stok=stok_once)
+my.magaza = karaman; my.save()
+try:
+    r = c_my.post(f"/panel/urun/{mu_bey.pk}/stok/", {"miktar": "5"})
+    kontrol("başka mağazanın stoğuna eklenemiyor (404)", r.status_code == 404, r.status_code)
+finally:
+    my.magaza = asil_magaza; my.save()
+
 print("— sipariş durumu: islemler.py üzerinden, bildirim kaydı açılıyor")
 s = (Siparis.objects.filter(magaza=m, durum=Siparis.Durum.HAZIRLANIYOR)
      .order_by("-test_siparisi", "-pk").first())

@@ -129,26 +129,50 @@ h1,h2{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em;m
 .zaman-cizgisi li::before{content:"";position:absolute;left:-20px;top:11px;width:10px;height:10px;border-radius:50%;background:var(--filiz)}
 .zaman-cizgisi span{color:var(--ink2);font-size:14px}
 
-/* ürünler */
-.urun-karti{background:var(--beyaz);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;
-            grid-template-columns:1fr auto;gap:8px 10px;align-items:center}
+/* ürünler — Ersin 07.12: yazılar küçük, kart sığsın; stok görünsün ve eklenebilsin.
+   Dokunma hedefleri yine 44 px; küçülen yazı ve boşluk. */
+.urunler{gap:6px}
+.urun-karti{background:var(--beyaz);border:1px solid var(--line);border-radius:12px;padding:8px 10px;display:grid;
+            grid-template-columns:1fr auto;gap:6px 8px;align-items:center}
 .urun-karti.kapali{background:#FAF8F2}
-.urun-bas b{display:block;font-size:16px;line-height:1.25}
-.fiyat-form{display:flex;align-items:center;gap:4px}
-.fiyat-form input{width:96px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 8px;text-align:right;
-                  font:700 17px Karla,sans-serif;color:var(--ink);background:var(--beyaz)}
-.fiyat-form .tl{color:var(--ink2)}
-.fiyat-form .kaydet{display:none;min-height:44px;min-width:44px;border:0;border-radius:10px;background:var(--yesil);color:#fff;
-                    font:700 15px Karla,sans-serif;padding:0 12px}
+.urun-bas{min-width:0}
+.urun-bas b{display:block;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.urun-bas .ince{font-size:12px}
+.fiyat-form{display:flex;align-items:center;gap:3px}
+.fiyat-form input{width:78px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 6px;text-align:right;
+                  font:700 15px Karla,sans-serif;color:var(--ink);background:var(--beyaz)}
+.fiyat-form .tl{color:var(--ink2);font-size:13px}
+.fiyat-form .kaydet,.kaydet-stok{display:none;min-height:44px;min-width:44px;border:0;border-radius:10px;background:var(--yesil);color:#fff;
+                    font:700 14px Karla,sans-serif;padding:0 10px}
 .fiyat-form.degisti .kaydet,.fiyat-form:focus-within .kaydet{display:inline-block}
 .fiyat-form.degisti{grid-column:1 / -1;justify-self:end}
-.anahtarlar{grid-column:1 / -1;display:flex;gap:8px}
-.anahtarlar form{flex:1}
+.alt-sira{grid-column:1 / -1;display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:6px;align-items:start}
 .anahtar{width:100%;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--beyaz);color:var(--ink2);
-         font:700 15px Karla,sans-serif;cursor:pointer}
+         font:700 13px Karla,sans-serif;cursor:pointer;padding:0 4px}
 .anahtar.acik{background:var(--filiz);border-color:var(--filiz);color:#fff}
 .anahtar.uyari-anahtar.acik{background:var(--harman);border-color:var(--harman)}
+.stok{min-width:0}
+.stok summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:44px;
+              border:1.5px solid var(--line);border-radius:10px;padding:0 8px;font:700 13px Karla,sans-serif;color:var(--ink);cursor:pointer}
+.stok summary::-webkit-details-marker{display:none}
+.stok-sayi{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.1}
+.stok-sayi small{display:block;font-size:11px;font-weight:400;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em}
+.stok .arti{flex:none;width:22px;height:22px;border-radius:50%;background:var(--yesil);color:#fff;display:flex;align-items:center;
+            justify-content:center;font-size:16px;line-height:1}
+.stok.bitti summary{border-color:var(--harman);color:#8A5A12}
+.stok[open]{grid-column:1 / -1;order:3}
+.stok[open] summary{border-bottom-left-radius:0;border-bottom-right-radius:0}
+.stok-form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1.5px solid var(--line);border-top:0;
+           border-radius:0 0 10px 10px;padding:8px}
+.stok-form input{flex:1;min-width:0;min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 8px;
+                 font:700 15px Karla,sans-serif;background:var(--beyaz);color:var(--ink)}
+.stok-form input:focus{outline:2px solid var(--yesil);outline-offset:1px;border-color:var(--yesil)}
+.stok-form .kaydet-stok{display:inline-block}
+.stok-form small{flex-basis:100%;font-size:12px}
 .urun-karti.isleniyor{opacity:.6}
+.sekme-urunler .arama input,.sekme-urunler .arama button{min-height:44px;font-size:15px}
+.sekme-urunler .haplar a{min-height:40px;font-size:13px;padding:0 12px}
+.sekme-urunler .baslik{font-size:22px;margin-bottom:8px}
 
 /* alım, talep, özet */
 .gun-gezgini{display:flex;align-items:center;justify-content:space-between;background:var(--beyaz);border:1px solid var(--line);

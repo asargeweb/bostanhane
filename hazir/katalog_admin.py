@@ -100,6 +100,42 @@ def fiyat_oku(metin):
     return tutar
 
 
+def sayi_oku_sessiz(metin):
+    try:
+        return sayi_oku(metin, 3)
+    except ValueError:
+        return None
+
+
+def stok_hareketi_isle(kayit, metin, tur, kullanici):
+    """
+    Elle girilen stok hareketini deftere işler: miktarı okur, birim kesirli değilse
+    kesirli miktarı reddeder, türün yönünü uygular (mal kabul +, fire −, sayım ±).
+    Hata varsa mesajı döner, yoksa None. Boş ya da sıfır miktar hiçbir şey yapmaz.
+
+    Ürünler listesindeki “ekle / çıkar” ve telefon paneli (/panel/) bunu çağırıyor.
+    """
+    urun = kayit.urun
+    try:
+        miktar = sayi_oku(metin, 3)
+    except ValueError:
+        return f"{urun.ad}: “{metin}” miktar olarak okunamadı"
+    if not miktar:
+        return None
+    if not urun.birim.kesirli and miktar % 1:
+        return f"{urun.ad}: {urun.birim.ad.lower()} kesirli girilemez, tam sayı yazın"
+    yon = {t: y for t, _, y in STOK_TURLERI}
+    if tur not in yon:
+        return f"{urun.ad}: stok hareketinin türü seçilmedi"
+    if yon[tur] is not None:
+        miktar = abs(miktar) * yon[tur]
+    try:
+        kayit.stok_degistir(miktar, tur, kullanici=kullanici)
+    except ValidationError as hata:
+        return f"{urun.ad}: " + " ".join(hata.messages)
+    return None
+
+
 class FiyatMagazasiSuzgeci(admin.SimpleListFilter):
     """
     Ürünler listesindeki fiyat ve stok sütunları hangi mağazayı göstersin.
@@ -380,27 +416,18 @@ class UrunAdmin(admin.ModelAdmin):
         urun = Urun.objects.filter(pk=pk).select_related("birim").first()
         if urun is None:
             return None
-        try:
-            miktar = sayi_oku(metin, 3)
-        except ValueError:
-            return f"{urun.ad}: “{metin}” miktar olarak okunamadı"
-        if not miktar:
+        # Okunamayan ya da sıfır miktarda mağaza kaydı boşuna açılmasın.
+        if not sayi_oku_sessiz(metin):
+            try:
+                sayi_oku(metin, 3)
+            except ValueError:
+                return f"{urun.ad}: “{metin}” miktar olarak okunamadı"
             return None
-        if not urun.birim.kesirli and miktar % 1:
-            return f"{urun.ad}: {urun.birim.ad.lower()} kesirli girilemez, tam sayı yazın"
-        tur = request.POST.get(f"stok_tur_{pk}")
-        yon = {t: y for t, _, y in STOK_TURLERI}
-        if tur not in yon:
-            return f"{urun.ad}: stok hareketinin türü seçilmedi"
-        if yon[tur] is not None:
-            miktar = abs(miktar) * yon[tur]
         kayit, _ = MagazaUrun.objects.get_or_create(magaza=magaza, urun=urun)
-        try:
-            kayit.stok_degistir(miktar, tur, kullanici=request.user)
-        except ValidationError as hata:
-            return f"{urun.ad}: " + " ".join(hata.messages)
-        sayac["stok"] += 1
-        return None
+        hata = stok_hareketi_isle(kayit, metin, request.POST.get(f"stok_tur_{pk}"), request.user)
+        if hata is None:
+            sayac["stok"] += 1
+        return hata
 
     @admin.display(description="tartılı", boolean=True, ordering="tartili_mi")
     def tartili_isareti(self, nesne):

@@ -10,6 +10,7 @@ urlpatterns = [
     path("panel/urunler/", views.urunler, name="panel_urunler"),
     path("panel/urun/<int:pk>/fiyat/", views.urun_fiyat, name="panel_urun_fiyat"),
     path("panel/urun/<int:pk>/anahtar/", views.urun_anahtar, name="panel_urun_anahtar"),
+    path("panel/urun/<int:pk>/stok/", views.urun_stok, name="panel_urun_stok"),
     path("panel/daha/", views.daha, name="panel_daha"),
     path("panel/alim/", views.alim, name="panel_alim"),
     path("panel/kargo/", views.kargo, name="panel_kargo"),
