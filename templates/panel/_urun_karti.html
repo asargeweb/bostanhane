@@ -1,0 +1,24 @@
+{% load bostan %}<li class="urun-karti{% if not mu.aktif %} kapali{% endif %}" id="urun-{{ mu.pk }}">
+  <div class="urun-bas">
+    <b>{{ mu.urun.ad }}</b>
+    <span class="ince">{{ mu.urun.birim.kisaltma }}{% if mu.durum == "mevsim_disi" %} · mevsim dışı{% endif %}</span>
+  </div>
+  <form class="fiyat-form" method="post" action="{% url 'panel_urun_fiyat' mu.pk %}">
+    {% csrf_token %}
+    <label class="gizli" for="fiyat-{{ mu.pk }}">{{ mu.urun.ad }} fiyatı</label>
+    <input id="fiyat-{{ mu.pk }}" name="fiyat" inputmode="decimal" autocomplete="off" enterkeyhint="done"
+           value="{% if mu.fiyat %}{{ mu.fiyat|para|cut:' ₺' }}{% endif %}" placeholder="fiyat yok">
+    <span class="tl">₺</span>
+    <button type="submit" class="kaydet">Kaydet</button>
+  </form>
+  <div class="anahtarlar">
+    <form method="post" action="{% url 'panel_urun_anahtar' mu.pk %}">{% csrf_token %}
+      <input type="hidden" name="alan" value="tezgah">
+      <button type="submit" class="anahtar{% if mu.aktif %} acik{% endif %}" aria-pressed="{% if mu.aktif %}true{% else %}false{% endif %}">Tezgâhta</button>
+    </form>
+    <form method="post" action="{% url 'panel_urun_anahtar' mu.pk %}">{% csrf_token %}
+      <input type="hidden" name="alan" value="tukendi">
+      <button type="submit" class="anahtar uyari-anahtar{% if mu.durum == 'tukendi' %} acik{% endif %}" aria-pressed="{% if mu.durum == 'tukendi' %}true{% else %}false{% endif %}">Tükendi</button>
+    </form>
+  </div>
+</li>

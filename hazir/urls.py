@@ -26,6 +26,7 @@ urlpatterns = [
     path("", include("siparis.urls")),
     path("", include("depo.urls")),
     path("", include("lojistik.urls")),
+    path("", include("panel.urls")),     # telefon paneli /panel/ (talimat 06.12)
 ]
 
 # Yasal metinler girişsiz açılır: sözleşmeyi okumak için üye olmak gerekmez.

@@ -1,0 +1,22 @@
+{% extends "panel/taban.html" %}
+{% load bostan %}
+{% block baslik %}Kargo gönderileri{% endblock %}
+{% block icerik %}
+<a class="geri" href="{% url 'panel_daha' %}">‹ Daha fazlası</a>
+<h1 class="baslik">Kargo gönderileri</h1>
+{% if not acik %}
+  <p class="bos">Kargo kanalı henüz açık değil.</p>
+{% else %}
+  <ul class="liste">
+  {% for s in gonderiler %}
+    <li><a class="siparis-karti" href="{% url 'panel_siparis' s.numara %}">
+      <span class="ust-satir"><b>{{ s.numara }}</b><span class="rozet d-{{ s.durum }}">{{ s.get_durum_display }}</span></span>
+      <span>{{ s.teslim_ad_soyad }} · {{ s.teslim_ilce }} / {{ s.teslim_il }}</span>
+      <span class="alt-satir"><span>{{ s.olusturuldu|date:"j M" }}</span><b>{{ s.toplam|para }}</b></span>
+    </a></li>
+  {% empty %}
+    <li class="bos">Kargo siparişi yok.</li>
+  {% endfor %}
+  </ul>
+{% endif %}
+{% endblock %}

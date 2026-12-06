@@ -1,0 +1,15 @@
+{
+  "name": "Bostanhane Yönetim",
+  "short_name": "Yönetim",
+  "lang": "tr",
+  "start_url": "/panel/",
+  "scope": "/panel/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#1F5132",
+  "background_color": "#F6F3EA",
+  "icons": [
+    {"src": "simge-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "simge-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}

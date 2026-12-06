@@ -14,7 +14,8 @@ import secrets
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from bildirim.islemler import siparis_alindi_bildir, siparis_iptal_bildir
+from bildirim.islemler import (siparis_alindi_bildir, siparis_iptal_bildir,
+                               teslim_edildi_bildir, yola_cikti_bildir)
 from odeme.islemler import bloke_coz, provizyon_al
 
 from .models import Siparis
@@ -104,3 +105,30 @@ def musteri_iptal(siparis, kullanici):
     # geçmiyor — o sipariş hiç "alındı" denmeden kapandı, ona iptal mesajı gitmemeli.
     siparis_iptal_bildir(siparis)
     return cozum, uyari
+
+
+# ==========================================================================
+# ELLE DURUM DÜZELTME — yönetim paneli (/yonetim/) ve telefon paneli (/panel/)
+# ==========================================================================
+# İkisi de önce `SiparisAdmin` işlemlerinin içindeydi; telefon paneli gelince
+# buraya taşındı (talimat 06.12 §0: kural iki kez yazılmaz). İkisi de para
+# hareketine dokunmuyor ve müşteriye bildirim gönderiyor — ham `update()` yok,
+# yoksa sipariş sessizce ilerlerdi.
+
+def yola_cikti_yap(siparis):
+    """Siparişi "yolda"ya çeker ve müşteriye haber verir. Geçiş yoksa False."""
+    if siparis.durum in (Siparis.Durum.IPTAL, Siparis.Durum.YOLDA):
+        return False
+    siparis.durum = Siparis.Durum.YOLDA
+    siparis.save(update_fields=["durum", "guncellendi"])
+    yola_cikti_bildir(siparis)
+    return True
+
+
+def teslim_edildi_yap(siparis):
+    """Siparişi teslim edildi işaretler ve müşteriye haber verir. Geçiş yoksa False."""
+    if siparis.durum == Siparis.Durum.IPTAL:
+        return False
+    siparis.teslim_edildi_isaretle()
+    teslim_edildi_bildir(siparis)
+    return True

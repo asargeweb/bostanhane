@@ -64,25 +64,20 @@ def _miktar_yaz(sayi, birim_adi):
     return f"{metin} {birim_adi}"
 
 
-@depo_gerekli
-def alim(request, tarih):
+def alim_verisi(magaza, gun):
     """
-    Bir günün alım listesi: o gün hangi üründen kaç birim alınacak.
+    Bir günün alım listesi verisi. O tarihte teslimat yoksa None.
 
-    Kategoriye göre gruplanıyor — haldeki yürüyüş sırası bu: sebze reyonu,
-    yeşillik, meyve. Alfabetik tek liste mağazayı hal içinde ileri geri
-    yürütürdü.
+    Depo ekranı (aşağıda) ve telefon paneli (`/panel/alim/`) bunu çağırıyor;
+    hesap tek yerde dursun (talimat 06.12: "depodaki ekranı kopyalama, oradan çağır").
     """
-    gun = _tarih_coz(tarih)
-    magaza = request.magaza
-
     takvimler = list(TeslimTakvimi.objects
                      .filter(hizmet_mahallesi__magaza=magaza, tarih=gun)
                      .exclude(durum=TeslimTakvimi.Durum.IPTAL)
                      .select_related("hizmet_mahallesi__mahalle")
                      .order_by("hizmet_mahallesi__sira"))
     if not takvimler:
-        raise Http404("Bu tarihte teslimat yok.")
+        return None
 
     satirlar = alim_listesi(magaza, gun)
 
@@ -124,10 +119,8 @@ def alim(request, tarih):
                     .filter(magaza=magaza, teslim_takvimi__tarih=gun, test_siparisi=True)
                     .exclude(durum=Siparis.Durum.IPTAL).count())
 
-    return render(request, "depo/alim.html", {
+    return {
         "gun": gun,
-        "onceki": gun - timedelta(days=1),
-        "sonraki": gun + timedelta(days=1),
         "takvimler": takvimler,
         "gruplar": gruplar.items(),
         "kalem_sayisi": len(satirlar),
@@ -137,6 +130,26 @@ def alim(request, tarih):
         "kesilmemis": kesilmemis,
         "en_erken_kesim": min((t.kesim_zamani for t in kesilmemis), default=None),
         "tartili_var": tartili_var,
+    }
+
+
+@depo_gerekli
+def alim(request, tarih):
+    """
+    Bir günün alım listesi: o gün hangi üründen kaç birim alınacak.
+
+    Kategoriye göre gruplanıyor — haldeki yürüyüş sırası bu: sebze reyonu,
+    yeşillik, meyve. Alfabetik tek liste mağazayı hal içinde ileri geri
+    yürütürdü.
+    """
+    gun = _tarih_coz(tarih)
+    veri = alim_verisi(request.magaza, gun)
+    if veri is None:
+        raise Http404("Bu tarihte teslimat yok.")
+    return render(request, "depo/alim.html", {
+        **veri,
+        "onceki": gun - timedelta(days=1),
+        "sonraki": gun + timedelta(days=1),
         "simdi": timezone.now(),
     })
 

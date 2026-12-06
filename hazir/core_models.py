@@ -331,6 +331,24 @@ class TeslimTakvimi(ZamanDamgali):
         return fark if fark.total_seconds() > 0 else None
 
     @classmethod
+    def ufuk(cls, bugun=None, magaza=None):
+        """
+        En uzak açık teslim günü: (kaç gün sonra, tarih). Hiç yoksa None.
+
+        Takvimin tükendiğini fark etmenin en kolay yolu bu sayı. `takvim_tazele`
+        komutu kayda yazar, telefon paneli (/panel/) 14 günün altında uyarır.
+        `magaza` verilirse yalnız o mağazanın mahallelerine bakılır.
+        """
+        bugun = bugun or timezone.localdate()
+        sorgu = cls.objects.filter(durum=cls.Durum.ACIK, tarih__gte=bugun)
+        if magaza is not None:
+            sorgu = sorgu.filter(hizmet_mahallesi__magaza=magaza)
+        en_uzak = sorgu.order_by("-tarih").first()
+        if en_uzak is None:
+            return None
+        return (en_uzak.tarih - bugun).days, en_uzak.tarih
+
+    @classmethod
     def kuryenin_rotalari(cls, kullanici, sorgu=None):
         """
         Bu kullanıcının görmesi gereken rotalar.

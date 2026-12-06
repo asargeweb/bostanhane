@@ -1,0 +1,19 @@
+{% extends "panel/taban.html" %}
+{% block baslik %}Ürünler{% endblock %}
+{% block icerik %}
+<h1 class="baslik">Ürünler</h1>
+<form class="arama" method="get" role="search">
+  <input type="search" name="q" value="{{ arama }}" placeholder="Ürün ara" aria-label="Ürün ara">
+  {% if kategori %}<input type="hidden" name="kategori" value="{{ kategori }}">{% endif %}
+  <button type="submit">Ara</button>
+</form>
+<nav class="haplar kucuk" aria-label="Kategori">
+  <a href="?{% if arama %}q={{ arama|urlencode }}{% endif %}" class="{% if not kategori and not durum %}secili{% endif %}">Hepsi</a>
+  {% for k in kategoriler %}<a href="?kategori={{ k.pk }}{% if arama %}&q={{ arama|urlencode }}{% endif %}" class="{% if kategori == k.pk|stringformat:'s' %}secili{% endif %}">{{ k.ad }}</a>{% endfor %}
+  <a href="?durum=tukendi" class="{% if durum == 'tukendi' %}secili{% endif %}">Tükenenler</a>
+</nav>
+<p class="ince">Fiyata dokunun, yazın, Kaydet. Değişiklik bu mağazanın fiyatıdır.</p>
+<ul class="liste urunler">
+{% for mu in urunler %}{% include "panel/_urun_karti.html" %}{% empty %}<li class="bos">Ürün bulunamadı.</li>{% endfor %}
+</ul>
+{% endblock %}

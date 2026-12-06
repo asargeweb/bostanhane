@@ -1,0 +1,66 @@
+{% extends "panel/taban.html" %}
+{% load bostan %}
+{% block baslik %}{{ s.numara }}{% endblock %}
+{% block icerik %}
+<a class="geri" href="{% url 'panel_siparisler' %}">‹ Siparişler</a>
+<h1 class="baslik">{{ s.numara }} <span class="rozet d-{{ s.durum }}">{{ s.get_durum_display }}</span></h1>
+{% if s.test_siparisi %}<p class="uyari">Deneme siparişi — raporlarda sayılmaz.</p>{% endif %}
+
+<section class="kart">
+  <span class="etiket">Müşteri</span>
+  <b>{{ s.teslim_ad_soyad }}</b>
+  <a class="dugme ikincil" href="tel:+90{{ s.teslim_telefon }}">Ara · 0{{ s.teslim_telefon }}</a>
+  <p>{{ s.teslim_acik_adres }}<br>{{ s.teslim_mahalle }}, {{ s.teslim_ilce }} / {{ s.teslim_il }}</p>
+  {% if s.teslim_tarif %}<p class="not"><span class="etiket">Kuryeye not</span>{{ s.teslim_tarif }}</p>{% endif %}
+  {% if s.musteri_notu %}<p class="not"><span class="etiket">Müşteri notu</span>{{ s.musteri_notu }}</p>{% endif %}
+  <p class="ince">{% if s.teslim_takvimi %}Teslim: {{ s.teslim_takvimi.tarih|date:"j F l" }} · {{ s.teslim_takvimi.hizmet_mahallesi.mahalle.ad }}{% else %}Kargo siparişi{% endif %}
+  {% if paketler %} · mühür {% for p in paketler %}{{ p.muhur_no }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</p>
+</section>
+
+<section class="kart">
+  <span class="etiket">Ürünler</span>
+  <ul class="kalemler">
+  {% for k in kalemler %}
+    <li class="{% if k.bulunamadi_mi %}bulunamadi{% endif %}">
+      <span>{{ k.urun_adi }}
+        <small>{{ k.siparis_miktari|miktar:k.birim_adi }}{% if k.teslim_miktari is not None and not k.bulunamadi_mi %} → tartı {{ k.teslim_miktari|miktar:k.birim_adi }}{% endif %}{% if k.bulunamadi_mi %} · bulunamadı{% endif %}</small></span>
+      <b>{{ k.tutar|para }}</b>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+
+<section class="kart">
+  <span class="etiket">Tutar</span>
+  <dl class="dokum">
+    <dt>Ara toplam</dt><dd>{{ s.ara_toplam|para }}</dd>
+    <dt>Teslimat</dt><dd>{{ s.teslimat_ucreti|para }}</dd>
+    <dt><b>Toplam</b></dt><dd><b>{{ s.toplam|para }}</b></dd>
+    <dt>Bloke edilen</dt><dd>{{ s.provizyon_tutari|para }}</dd>
+    <dt>Çekilen</dt><dd>{{ s.cekilen_tutar|para }}</dd>
+    <dt>Ödeme</dt><dd>{{ s.get_odeme_durumu_display }}</dd>
+  </dl>
+  <p class="ince">Ödeme bu ekrandan değiştirilmez.</p>
+</section>
+
+<section class="kart">
+  <span class="etiket">Durum</span>
+  <ol class="zaman-cizgisi">
+  {% for ad, z in zaman_cizgisi %}<li><b>{{ ad }}</b><span>{{ z|date:"j M H.i" }}</span></li>{% endfor %}
+  </ol>
+  {% for anahtar, ad in gecisler %}
+  <form method="post" action="{% url 'panel_siparis_durum' s.numara %}" data-onay="{{ s.numara }}: {{ ad }}? Müşteriye mesaj gidecek.">
+    {% csrf_token %}<input type="hidden" name="islem" value="{{ anahtar }}">
+    <button class="dugme" type="submit">{{ ad }}</button>
+  </form>
+  {% endfor %}
+</section>
+
+{% if talepler %}
+<section class="kart">
+  <span class="etiket">Sorun bildirimi</span>
+  {% for t in talepler %}<p><b>{{ t.get_tur_display }}</b> · {{ t.get_durum_display }}<br>{{ t.aciklama|truncatechars:160 }}</p>{% endfor %}
+  <p class="uyari">İade kararı için masaüstü panelini kullanın.</p>
+</section>
+{% endif %}
+{% endblock %}

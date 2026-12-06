@@ -116,16 +116,14 @@ class Command(BaseCommand):
         üzerinde olmalı; düşüyorsa bir kural pasife alınmış ya da mahalle
         kapatılmış demektir.
         """
-        en_uzak = (TeslimTakvimi.objects
-                   .filter(durum=TeslimTakvimi.Durum.ACIK, tarih__gte=bugun)
-                   .order_by("-tarih").first())
-        if en_uzak is None:
+        sonuc = TeslimTakvimi.ufuk(bugun)
+        if sonuc is None:
             self.stdout.write(self.style.ERROR(
                 "UFUK YOK — ileride açık tek bir teslim günü bile kalmadı. "
                 "Site şu anda sipariş alamaz."))
             return
-        gun = (en_uzak.tarih - bugun).days
-        satir = f"Ufuk: {gun} gün ({en_uzak.tarih:%d.%m.%Y})"
+        gun, tarih = sonuc
+        satir = f"Ufuk: {gun} gün ({tarih:%d.%m.%Y})"
         if gun < UYARI_ESIGI:
             self.stdout.write(self.style.ERROR(
                 f"{satir} — ÇOK YAKIN. Takvim tükeniyor, kurallara bakın."))

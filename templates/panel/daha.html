@@ -1,0 +1,12 @@
+{% extends "panel/taban.html" %}
+{% block baslik %}Daha fazlası{% endblock %}
+{% block icerik %}
+<h1 class="baslik">Daha fazlası</h1>
+<ul class="liste satirlar">
+  <li><a href="{% url 'panel_alim' %}"><b>Alım listesi</b><span>Kesilen günün ürün bazında toplamı</span></a></li>
+  <li><a href="{% url 'panel_kargo' %}"><b>Kargo gönderileri</b><span>Kargo kanalı siparişleri</span></a></li>
+  <li><a href="{% url 'panel_talepler' %}"><b>Talepler</b><span>Sorun bildirimleri{% if user.super_admin_mi %} ve mahalle talepleri{% endif %}</span></a></li>
+  <li><a href="{% url 'panel_ozet' %}"><b>Günlük özet</b><span>Son 7 günün sipariş sayısı ve cirosu</span></a></li>
+</ul>
+<p class="ince">Masaüstünde tam yönetim paneli: <a href="/yonetim/">/yonetim/</a></p>
+{% endblock %}

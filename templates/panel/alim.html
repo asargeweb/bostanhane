@@ -1,0 +1,29 @@
+{% extends "panel/taban.html" %}
+{% block baslik %}Alım listesi{% endblock %}
+{% block icerik %}
+<a class="geri" href="{% url 'panel_daha' %}">‹ Daha fazlası</a>
+<h1 class="baslik">Alım listesi</h1>
+<nav class="gun-gezgini" aria-label="Gün">
+  <a href="?tarih={{ onceki|date:'Y-m-d' }}" aria-label="Önceki gün">‹</a>
+  <b>{{ gun|date:"j F l" }}</b>
+  <a href="?tarih={{ sonraki|date:'Y-m-d' }}" aria-label="Sonraki gün">›</a>
+</nav>
+{% if not veri %}
+  <p class="bos">Bu tarihte teslimat yok.</p>
+{% else %}
+  <p class="ince">{% for t in veri.takvimler %}{{ t.hizmet_mahallesi.mahalle.ad }} ({{ t.get_durum_display|lower }}){% if not forloop.last %} · {% endif %}{% endfor %}</p>
+  {% if veri.kesilmemis %}<p class="uyari">Liste henüz kesin değil: kesim {{ veri.en_erken_kesim|date:"j F H.i" }}'de. Müşteri hâlâ ürün ekleyebilir.</p>{% endif %}
+  <section class="kart">
+    <span class="etiket">{{ veri.siparis_adedi }} sipariş · {{ veri.kalem_sayisi }} ürün</span>
+    <b>{{ veri.genel_toplam }}</b> <span class="ince">tahmini satış tutarı{% if veri.deneme_adedi %} · {{ veri.deneme_adedi }} deneme siparişi sayılmadı{% endif %}</span>
+  </section>
+  {% for kategori, satirlar in veri.gruplar %}
+  <h2 class="ara-baslik">{{ kategori }}</h2>
+  <ul class="liste alim">
+    {% for s in satirlar %}<li><span><b>{{ s.ad }}</b>{% if s.tartili %} <small>tartılı</small>{% endif %}<small>{{ s.siparis_sayisi }} sipariş</small></span><b class="miktar">{{ s.miktar }}</b></li>{% endfor %}
+  </ul>
+  {% empty %}
+  <p class="bos">Bu gün için henüz sipariş yok.</p>
+  {% endfor %}
+{% endif %}
+{% endblock %}

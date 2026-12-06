@@ -294,29 +294,20 @@ class SiparisAdmin(MagazaKisitliAdmin, admin.ModelAdmin):
 
     @admin.action(description="Yola çıktı olarak işaretle")
     def yola_cikti_isaretle(self, request, queryset):
-        from bildirim.islemler import yola_cikti_bildir
+        # Kural ve bildirim `siparis/islemler.py`'de; telefon paneli (/panel/) de
+        # aynı işlevi çağırıyor. Önce listeye alınıyor: işlev her siparişi tek tek
+        # kaydediyor, toplu `update()` yok. (CC aynı tuzağa kurye ekranında rastladı.)
+        from .islemler import yola_cikti_yap
 
-        # Önce listeye alınıyor: toplu `update()` nesne döndürmediği için
-        # bildirim gönderilecek siparişler sonradan bulunamaz. (CC aynı
-        # tuzağa kurye ekranında rastladı.)
-        siparisler = list(queryset.exclude(durum=Siparis.Durum.IPTAL)
-                                  .exclude(durum=Siparis.Durum.YOLDA))
-        for siparis in siparisler:
-            siparis.durum = Siparis.Durum.YOLDA
-            siparis.save(update_fields=["durum", "guncellendi"])
-            yola_cikti_bildir(siparis)
+        adet = sum(1 for siparis in list(queryset) if yola_cikti_yap(siparis))
         self.message_user(
-            request, f"{len(siparisler)} sipariş yola çıktı, müşterilere bildirildi.")
+            request, f"{adet} sipariş yola çıktı, müşterilere bildirildi.")
 
     @admin.action(description="Teslim edildi olarak işaretle")
     def teslim_edildi_isaretle(self, request, queryset):
-        from bildirim.islemler import teslim_edildi_bildir
+        from .islemler import teslim_edildi_yap
 
-        adet = 0
-        for siparis in queryset.exclude(durum=Siparis.Durum.IPTAL):
-            siparis.teslim_edildi_isaretle()
-            teslim_edildi_bildir(siparis)
-            adet += 1
+        adet = sum(1 for siparis in list(queryset) if teslim_edildi_yap(siparis))
         self.message_user(
             request, f"{adet} sipariş teslim edildi, müşterilere bildirildi.")
 

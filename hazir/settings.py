@@ -78,6 +78,7 @@ BOSTANHANE_APPS = [
     "talep",
     "bildirim",
     "api",
+    "panel",     # telefon paneli /panel/ (PWA, talimat 06.12) — modeli yok
 ]
 
 INSTALLED_APPS = DJANGO_APPS + UCUNCU_PARTI_APPS + BOSTANHANE_APPS
@@ -195,6 +196,9 @@ AUTH_USER_MODEL = "hesaplar.Kullanici"
 
 # Site üyeleri /giris/ ekranından girer; yönetim paneli kendi girişini kullanır.
 LOGIN_URL = "giris"
+# Oturum 30 gün: telefon paneli (/panel/) ana ekrandan açılıyor, yönetici her
+# açılışta şifre girmesin (talimat 06.12 §1). Django'nun varsayılanı 14 gün.
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 30
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
 

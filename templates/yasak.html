@@ -1,0 +1,20 @@
+{% load static %}<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1F5132">
+<title>Yetkiniz yok · Bostanhane</title>
+<link rel="stylesheet" href="{% static 'panel/panel.css' %}">
+</head>
+<body class="cevrimdisi">
+<main class="sayfa">
+  <div class="kart baglanti-yok">
+    <h1 class="baslik">Bu ekran size kapalı</h1>
+    <p>{{ ekran_adi }} yalnız mağaza yöneticisi içindir.</p>
+    <a class="dugme" href="/">Ana sayfaya dön</a>
+  </div>
+</main>
+</body>
+</html>

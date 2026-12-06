@@ -1,0 +1,19 @@
+{% load static %}<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F5132">
+<title>Bağlantı yok · Bostanhane Yönetim</title>
+<link rel="stylesheet" href="{% static 'panel/panel.css' %}">
+</head>
+<body class="cevrimdisi">
+<main class="sayfa">
+  <div class="kart baglanti-yok">
+    <h1 class="baslik">Bağlantı yok</h1>
+    <p>Telefon internete bağlı değil. Sayılar her zaman canlı gösterildiği için eski bir liste açmıyoruz.</p>
+    <button class="dugme" type="button" onclick="location.reload()">Yeniden dene</button>
+  </div>
+</main>
+</body>
+</html>

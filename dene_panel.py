@@ -102,5 +102,132 @@ kontrol("tarih şeridi teslim gününe göre",
         r.context["cl"].date_hierarchy == "teslim_takvimi__tarih", r.context["cl"].date_hierarchy)
 kontrol("'teslim günü' süzgeci var", "teslim günü" in govde)
 
+# ==========================================================================
+# TELEFON PANELİ /panel/ (talimat 06.12)
+# ==========================================================================
+from decimal import Decimal
+
+from bildirim.models import Bildirim
+from katalog.models import MagazaUrun
+from siparis.models import Siparis
+
+print("— /panel/: kim girer, kim 403 alır")
+kontrol("girişsiz → giriş sayfasına", Client().get("/panel/").status_code == 302)
+r = c_my.get("/panel/")
+kontrol("mağaza yöneticisi /panel/ 200", r.status_code == 200, r.status_code)
+kontrol("süper admin /panel/ 200", c_sa.get("/panel/").status_code == 200)
+
+
+def rol_istemcisi(rol):
+    # force_login: başka deneme betiklerinin (dene_api) kullandığı hesapların
+    # şifresine dokunmuyoruz.
+    c = Client(); c.force_login(Kullanici.objects.filter(rol=rol, is_active=True).first())
+    return c
+
+
+for rol, ad in [(Rol.PAKETLEME, "paketleme elemanı"), (Rol.KURYE, "kurye"), (Rol.UYE, "üye")]:
+    c = rol_istemcisi(rol)
+    for adres in ["/panel/", "/panel/siparisler/", "/panel/urunler/", "/panel/talepler/"]:
+        r = c.get(adres)
+        kontrol(f"{ad} {adres} 403", r.status_code == 403, r.status_code)
+
+print("— ekranlar açılıyor")
+for adres in ["/panel/siparisler/", "/panel/siparisler/?zaman=yarin", "/panel/siparisler/?zaman=hafta",
+              "/panel/siparisler/?zaman=tumu&durum=yolda", "/panel/siparisler/?q=BH-",
+              "/panel/urunler/", "/panel/urunler/?durum=tukendi", "/panel/daha/", "/panel/alim/",
+              "/panel/kargo/", "/panel/talepler/", "/panel/ozet/", "/panel/cevrimdisi/"]:
+    r = c_my.get(adres)
+    kontrol(f"yönetici {adres} 200", r.status_code == 200, r.status_code)
+r = c_my.get("/panel/sw.js")
+kontrol("service worker /panel/ altından JS olarak", r.status_code == 200
+        and r["Content-Type"].startswith("application/javascript"), r.status_code)
+kontrol("service worker veri önbelleklemiyor (sayfa ağdan)", b'mode === "navigate"' in r.content)
+kontrol("sayfalar önbelleğe alınmıyor (Cache-Control)", "no-cache" in c_my.get("/panel/")["Cache-Control"]
+        or "max-age=0" in c_my.get("/panel/")["Cache-Control"])
+r = c_my.get("/panel/")
+govde = r.content.decode()
+kontrol("manifest ve iPhone etiketleri var", "manifest.json" in govde
+        and "apple-touch-icon" in govde and "apple-mobile-web-app-capable" in govde)
+
+print("— mağaza izolasyonu: başka mağazanın siparişi görünmüyor")
+s_bey = Siparis.objects.filter(magaza=m).first()
+mu_bey = MagazaUrun.objects.filter(magaza=m, fiyat__isnull=False).first()
+karaman = Magaza.objects.get(slug="karaman")
+asil_magaza = my.magaza
+my.magaza = karaman; my.save()
+try:
+    r = c_my.get(f"/panel/siparis/{s_bey.numara}/")
+    kontrol("Karaman yöneticisi Beyşehir siparişini açamıyor (404)", r.status_code == 404, r.status_code)
+    r = c_my.get("/panel/siparisler/?zaman=tumu")
+    kontrol("Karaman listesinde Beyşehir siparişi yok", f"/panel/siparis/{s_bey.numara}/" not in r.content.decode())
+    r = c_my.get(f"/panel/siparisler/?q={s_bey.numara}")
+    # Aranan metin sayfada "… için sonuçlar" diye yazıyor; kartın bağlantısına bakıyoruz.
+    kontrol("aramada da çıkmıyor", f"/panel/siparis/{s_bey.numara}/" not in r.content.decode())
+    eski = mu_bey.fiyat
+    r = c_my.post(f"/panel/urun/{mu_bey.pk}/fiyat/", {"fiyat": "1,00"})
+    mu_bey.refresh_from_db()
+    kontrol("başka mağazanın fiyatı değiştirilemiyor (404)", r.status_code == 404 and mu_bey.fiyat == eski,
+            r.status_code)
+finally:
+    my.magaza = asil_magaza; my.save()
+r = c_my.get(f"/panel/siparis/{s_bey.numara}/")
+kontrol("kendi mağazasının siparişi açılıyor", r.status_code == 200, r.status_code)
+
+print("— fiyat güncelleme MagazaUrun'a yazıyor")
+eski = mu_bey.fiyat
+yeni = Decimal("12.50") if eski != Decimal("12.50") else Decimal("13.75")
+r = c_my.post(f"/panel/urun/{mu_bey.pk}/fiyat/", {"fiyat": f"{yeni}".replace(".", ",")},
+              HTTP_X_REQUESTED_WITH="fetch")
+mu_bey.refresh_from_db()
+kontrol("fiyat kaydedildi (JSON cevap)", r.status_code == 200 and r.json()["tamam"] and mu_bey.fiyat == yeni,
+        (r.status_code, mu_bey.fiyat))
+kontrol("cevapta yenilenen kart var", f'id="urun-{mu_bey.pk}"' in r.json()["kart"])
+r = c_my.post(f"/panel/urun/{mu_bey.pk}/fiyat/", {"fiyat": "abc"}, HTTP_X_REQUESTED_WITH="fetch")
+mu_bey.refresh_from_db()
+kontrol("bozuk fiyat reddediliyor, kayıt değişmiyor", r.status_code == 400 and mu_bey.fiyat == yeni)
+MagazaUrun.objects.filter(pk=mu_bey.pk).update(fiyat=eski)
+durum_once = mu_bey.durum
+r = c_my.post(f"/panel/urun/{mu_bey.pk}/anahtar/", {"alan": "tukendi"}, HTTP_X_REQUESTED_WITH="fetch")
+mu_bey.refresh_from_db()
+kontrol("tükendi anahtarı çalışıyor", mu_bey.durum != durum_once, mu_bey.durum)
+MagazaUrun.objects.filter(pk=mu_bey.pk).update(durum=durum_once)
+
+print("— sipariş durumu: islemler.py üzerinden, bildirim kaydı açılıyor")
+s = (Siparis.objects.filter(magaza=m, durum=Siparis.Durum.HAZIRLANIYOR)
+     .order_by("-test_siparisi", "-pk").first())
+if s is None:
+    kontrol("hazırlanmış sipariş bulundu (deneme için)", False, "yerel veride yok")
+else:
+    # Bildirim istek anahtarıyla bir kez gider; önceki denemenin kaydı varsa
+    # yenisi açılmaz. Önceki deneme kayıtlarını görmezden gelmek için sayıyı
+    # deneme öncesi en büyük numaraya göre tutuyoruz.
+    son_pk = Bildirim.objects.order_by("-pk").values_list("pk", flat=True).first() or 0
+    Bildirim.objects.filter(siparis=s, tur=Bildirim.Tur.YOLA_CIKTI).delete()   # yerel deneme kaydı
+    r = c_my.post(f"/panel/siparis/{s.numara}/durum/", {"islem": "yola"})
+    s.refresh_from_db()
+    yeni = Bildirim.objects.filter(siparis=s, tur=Bildirim.Tur.YOLA_CIKTI, pk__gt=son_pk)
+    kontrol("yola çıktı: durum yolda", s.durum == Siparis.Durum.YOLDA and r.status_code == 302, s.durum)
+    kontrol("bildirim kaydı açıldı (ham güncelleme değil)", yeni.exists(), yeni.count())
+    r = c_my.post(f"/panel/siparis/{s.numara}/durum/", {"islem": "yola"})
+    s.refresh_from_db()
+    kontrol("izin verilmeyen geçiş yapılmıyor (yoldayken tekrar yola)",
+            s.durum == Siparis.Durum.YOLDA and yeni.count() == 1)
+    Siparis.objects.filter(pk=s.pk).update(durum=Siparis.Durum.HAZIRLANIYOR)   # yerel veri eski hâline
+alindi = Siparis.objects.filter(magaza=m, durum=Siparis.Durum.ALINDI).first()
+if alindi:
+    c_my.post(f"/panel/siparis/{alindi.numara}/durum/", {"islem": "teslim"})
+    alindi.refresh_from_db()
+    kontrol("hazırlanmamış sipariş telefondan teslim edilemiyor", alindi.durum == Siparis.Durum.ALINDI)
+
+print("— kargo kapalıyken")
+r = c_my.get("/panel/kargo/")
+kontrol("'Kargo kanalı henüz açık değil' yazıyor", "Kargo kanalı henüz açık değil" in r.content.decode())
+
+print("— para hareketi yok")
+govde = c_my.get(f"/panel/siparis/{s_bey.numara}/").content.decode()
+kontrol("sipariş ekranında iade/çekim düğmesi yok", "iade et" not in govde.lower() and "çekim yap" not in govde.lower())
+kontrol("talepler ekranı masaüstüne yönlendiriyor", "Masaüstü panelinden karara bağlayın"
+        in c_my.get("/panel/talepler/").content.decode().replace("masaüstü", "Masaüstü"))
+
 print()
 print("SONUÇ: hepsi geçti" if hata == 0 else f"SONUÇ: {hata} HATA")

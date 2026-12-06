@@ -1,0 +1,55 @@
+{% extends "panel/taban.html" %}
+{% block baslik %}Bugün{% endblock %}
+{% block icerik %}
+<h1 class="baslik">Bugün <small>{{ bugun_tarih|date:"j F l" }}</small></h1>
+
+{% if kesim %}
+<section class="kesim-serit" data-kalan="{{ kesim.kalan_saniye }}">
+  <div>
+    <span class="etiket">Sıradaki kesim</span>
+    <b>{{ kesim.mahalle }}</b> · {{ kesim.tarih|date:"j F l" }} teslimatı
+    <span class="ince">Kesim {{ kesim.zaman|date:"j F H.i" }}</span>
+  </div>
+  <div class="sayac" aria-label="Kesime kalan süre">—</div>
+</section>
+{% else %}
+<section class="kesim-serit bos"><div><span class="etiket">Sıradaki kesim</span>Açık teslim günü yok.</div></section>
+{% endif %}
+
+{% if dikkat %}
+<section class="dikkat" aria-label="Dikkat">
+  <h2>Dikkat</h2>
+  <ul>
+  {% for d in dikkat %}
+    <li>{% if d.sayfa %}<a href="{% url d.sayfa %}{{ d.adres }}">{{ d.metin }}</a>{% else %}{{ d.metin }}{% endif %}</li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="sayilar">
+  {% for k in kutular %}
+  <a class="sayi-kutu{% if forloop.first %} genis{% endif %}" href="{% url 'panel_siparisler' %}?zaman=bugun{% if k.anahtar %}&durum={{ k.anahtar }}{% endif %}">
+    <b>{{ k.adet }}</b><span>{{ k.ad }}</span>
+  </a>
+  {% endfor %}
+</section>
+
+<section class="kart ciro">
+  <span class="etiket">Bugünkü ciro</span>
+  <b>{{ ciro }}</b>
+  <span class="ince">{{ ciro_adet }} teslim edilen sipariş · deneme siparişleri sayılmaz</span>
+</section>
+
+<section class="kart">
+  <span class="etiket">Yarın · {{ yarin_tarih|date:"j F l" }}</span>
+  {% if yarin.adet %}
+    <a class="satir-baglanti" href="{% url 'panel_siparisler' %}?zaman=yarin"><b>{{ yarin.adet }} sipariş</b></a>
+    <ul class="mahalleler">
+    {% for m in yarin.mahalleler %}<li>{{ m.teslim_takvimi__hizmet_mahallesi__mahalle__ad }} <span>{{ m.adet }}</span></li>{% endfor %}
+    </ul>
+  {% else %}
+    <p class="ince">Yarın için sipariş yok.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "panel/taban.html" %}
+{% block baslik %}Günlük özet{% endblock %}
+{% block icerik %}
+<a class="geri" href="{% url 'panel_daha' %}">‹ Daha fazlası</a>
+<h1 class="baslik">Günlük özet</h1>
+<p class="ince">Son 7 gün, teslim gününe göre. Ciro teslim edilen siparişlerden; deneme siparişleri sayılmaz.</p>
+<table class="ozet">
+  <thead><tr><th scope="col">Gün</th><th scope="col">Sipariş</th><th scope="col">Teslim</th><th scope="col">Ciro</th></tr></thead>
+  <tbody>
+  {% for r in satirlar %}<tr><th scope="row">{{ r.tarih|date:"j M D" }}</th><td>{{ r.adet }}</td><td>{{ r.teslim }}</td><td>{{ r.ciro }}</td></tr>{% endfor %}
+  </tbody>
+  <tfoot><tr><th scope="row">Toplam</th><td>{{ toplam_adet }}</td><td></td><td><b>{{ toplam_ciro }}</b></td></tr></tfoot>
+</table>
+{% endblock %}

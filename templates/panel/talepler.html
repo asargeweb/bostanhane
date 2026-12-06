@@ -1,0 +1,32 @@
+{% extends "panel/taban.html" %}
+{% block baslik %}Talepler{% endblock %}
+{% block icerik %}
+<a class="geri" href="{% url 'panel_daha' %}">‹ Daha fazlası</a>
+<h1 class="baslik">Talepler</h1>
+<p class="uyari">Bu ekranda karar verilmez. Sorun bildirimlerini masaüstü panelinden karara bağlayın.</p>
+{% if not super_admin %}<p class="ince">Mahalle talepleri kişisel veri taşıdığı ve bir mağazaya bağlı olmadığı için yalnız süper adminde görünür.</p>{% endif %}
+<ul class="liste">
+{% for o in akis %}
+  {% with k=o.k %}
+  {% if o.tur == "sorun" %}
+  <li class="talep-karti">
+    <span class="ust-satir"><b>Sorun bildirimi · {{ k.get_tur_display }}</b><span class="rozet t-{{ k.durum }}">{{ k.get_durum_display|truncatewords:2 }}</span></span>
+    <a href="{% url 'panel_siparis' k.siparis.numara %}">{{ k.siparis.numara }}</a>{% if k.kalem %} · {{ k.kalem.urun_adi }}{% endif %}
+    <p>{{ k.aciklama }}</p>
+    {% if k.gorseller.all %}<div class="gorseller">{% for g in k.gorseller.all %}<a href="{{ g.gorsel.url }}" target="_blank" rel="noopener"><img src="{{ g.gorsel.url }}" alt="Müşterinin fotoğrafı" loading="lazy"></a>{% endfor %}</div>{% endif %}
+    <span class="ince">{{ k.olusturuldu|date:"j M H.i" }}</span>
+  </li>
+  {% else %}
+  <li class="talep-karti">
+    <span class="ust-satir"><b>Mahalle talebi</b>{% if k.haber_verildi %}<span class="rozet">haber verildi</span>{% endif %}</span>
+    {{ k.yer|default:"yer belirtilmemiş" }}
+    <p>{{ k.ad_soyad|default:"İsimsiz" }}{% if k.telefon %} · <a href="tel:{{ k.telefon }}">{{ k.telefon }}</a>{% endif %}</p>
+    <span class="ince">{{ k.olusturuldu|date:"j M H.i" }}</span>
+  </li>
+  {% endif %}
+  {% endwith %}
+{% empty %}
+  <li class="bos">Talep yok.</li>
+{% endfor %}
+</ul>
+{% endblock %}
