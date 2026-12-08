@@ -36,8 +36,41 @@ def acik_mi():
     return bool(getattr(settings, "WEB_PUSH_ACIK", False))
 
 
+# Sunucumuz abonelik adresine istek atıyor. Adres serbest olsaydı kötü niyetli biri
+# iç ağdaki bir adresi "abonelik" diye verip sunucuya istek attırabilirdi (SSRF).
+# Bu yüzden yalnız tarayıcı firmalarının bilinen push sunucuları kabul ediliyor.
+IZINLI_PUSH_SUNUCULARI = (
+    "fcm.googleapis.com",                    # Chrome, Edge (Android), Opera, Samsung
+    "updates.push.services.mozilla.com",     # Firefox
+    "web.push.apple.com",                    # Safari (iPhone ana ekran, Mac)
+)
+IZINLI_PUSH_SONEKLERI = (".push.apple.com", ".notify.windows.com")   # Edge masaüstü
+KISI_BASINA_EN_COK_ABONELIK = 10
+
+
+def uc_adresi_gecerli_mi(uc_adresi):
+    from urllib.parse import urlsplit
+    try:
+        parca = urlsplit(uc_adresi)
+    except ValueError:
+        return False
+    sunucu = (parca.hostname or "").lower()
+    if parca.scheme != "https" or parca.username or parca.password or parca.port not in (None, 443):
+        return False
+    return sunucu in IZINLI_PUSH_SUNUCULARI or sunucu.endswith(IZINLI_PUSH_SONEKLERI)
+
+
 def abone_kaydet(kullanici, uc_adresi, p256dh, auth):
-    """Aboneliği kaydeder ya da başka kullanıcıdan devralır (aynı tarayıcı, yeni giriş)."""
+    """
+    Aboneliği kaydeder ya da başka kullanıcıdan devralır (aynı tarayıcı, yeni giriş).
+    Bilinmeyen push sunucusu reddedilir (ValueError). Kişi başına sınır aşılırsa
+    en eski abonelik bırakılır.
+    """
+    if not uc_adresi_gecerli_mi(uc_adresi):
+        raise ValueError("Bilinmeyen bildirim sunucusu.")
+    fazla = (PushAbonelik.objects.filter(kullanici=kullanici).exclude(uc_adresi=uc_adresi)
+             .order_by("-guncellendi").values_list("pk", flat=True)[KISI_BASINA_EN_COK_ABONELIK - 1:])
+    PushAbonelik.objects.filter(pk__in=list(fazla)).delete()
     abonelik, _ = PushAbonelik.objects.update_or_create(
         uc_adresi=uc_adresi,
         defaults={"kullanici": kullanici, "p256dh": p256dh, "auth": auth})

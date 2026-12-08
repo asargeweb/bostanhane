@@ -27,7 +27,7 @@ def kontrol(ad, kosul, ek=""):
 
 ACIK = dict(WEB_PUSH_ACIK=True, VAPID_PUBLIC_KEY="BSahteAcikAnahtar", VAPID_PRIVATE_KEY="sahte-gizli",
             VAPID_SUBJECT="mailto:deneme@example.com")
-UC = "https://push.example.com/deneme-"
+UC = "https://fcm.googleapis.com/fcm/send/deneme-"
 siparis = Siparis.objects.filter(uye__isnull=False, uye__is_active=True).order_by("-pk").first()
 uye = siparis.uye
 kurye = Kullanici.objects.filter(rol=Rol.KURYE, magaza_id=siparis.magaza_id, is_active=True).first()
@@ -41,6 +41,8 @@ with override_settings(WEB_PUSH_ACIK=False):
     kontrol("abone ucu 404", c.post("/bildirim/abone/", govde_abone,
                                     content_type="application/json").status_code == 404)
     kontrol("service worker 404", Client().get("/push-sw.js").status_code == 404)
+    kontrol("girişsiz ziyaretçiye de abone ucu 404 (girişe yönlenmez)",
+            Client().post("/bildirim/abone/", govde_abone, content_type="application/json").status_code == 404)
     kontrol("Hesabım'da düğme yok", "data-push" not in c.get("/hesabim/").content.decode())
     kontrol("gizlilik metninde bildirim satırı yok",
             "Tarayıcı bildirimleri" not in Client().get("/gizlilik/").content.decode())
@@ -62,6 +64,24 @@ with override_settings(**ACIK):
                                                "keys": {"p256dh": "p", "auth": "a"}}),
                content_type="application/json")
     kontrol("https olmayan uç reddedilir (400)", r.status_code == 400)
+    # SSRF: sunucu abonelik adresine istek atar; iç ağ ya da yabancı adres kabul edilmez.
+    for kotu in ["https://127.0.0.1/x", "https://10.0.0.5/x", "https://bostanhane-web:8000/x",
+                 "https://kotu.example.com/x", "https://fcm.googleapis.com.kotu.example/x",
+                 "https://fcm.googleapis.com@kotu.example/x", "https://fcm.googleapis.com:8443/x"]:
+        r = c.post("/bildirim/abone/", json.dumps({"endpoint": kotu, "keys": {"p256dh": "p", "auth": "a"}}),
+                   content_type="application/json")
+        kontrol(f"yabancı/iç adres reddedilir: {kotu}", r.status_code == 400
+                and not PushAbonelik.objects.filter(uc_adresi=kotu).exists(), r.status_code)
+    kontrol("bilinen sunucular kabul",
+            all(push.uc_adresi_gecerli_mi(u) for u in [
+                "https://fcm.googleapis.com/fcm/send/a", "https://updates.push.services.mozilla.com/wpush/v2/a",
+                "https://web.push.apple.com/a", "https://wns2-par02p.notify.windows.com/w/?token=a"]))
+    for i in range(12):
+        push.abone_kaydet(uye, f"{UC}sinir-{i}", "p" * 20, "a" * 10)
+    kontrol("kişi başına en çok 10 abonelik", PushAbonelik.objects.filter(kullanici=uye).count() == 10,
+            PushAbonelik.objects.filter(kullanici=uye).count())
+    kontrol("sınırda en yenisi kalır", PushAbonelik.objects.filter(uc_adresi=f"{UC}sinir-11").exists())
+    PushAbonelik.objects.filter(uc_adresi__startswith=UC).delete()
     kontrol("bozuk gövde 400", c.post("/bildirim/abone/", "{", content_type="application/json").status_code == 400)
     r = c.post("/bildirim/abone/", govde_abone, content_type="application/json")
     kontrol("abonelik kaydedildi", r.status_code == 200

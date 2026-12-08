@@ -21,10 +21,21 @@ def _acik_degilse_404():
         raise Http404
 
 
+def acik_olmali(gorunum):
+    """En dışta durur: kapalıyken girişsiz ziyaretçi de 404 görür (girişe yönlenmez)."""
+    from functools import wraps
+
+    @wraps(gorunum)
+    def sarmal(request, *args, **kwargs):
+        _acik_degilse_404()
+        return gorunum(request, *args, **kwargs)
+    return sarmal
+
+
+@acik_olmali
 @login_required
 @require_POST
 def abone_ol(request):
-    _acik_degilse_404()
     try:
         veri = json.loads(request.body.decode("utf-8"))
         uc = str(veri["endpoint"])
@@ -32,17 +43,20 @@ def abone_ol(request):
         p256dh, auth = str(anahtarlar["p256dh"]), str(anahtarlar["auth"])
     except (ValueError, KeyError, TypeError):
         return HttpResponseBadRequest("Abonelik bilgisi okunamadı.")
-    # Yalnız https uç adresi: tarayıcı firmalarının push sunucuları hep https.
-    if not uc.startswith("https://") or len(uc) > 500 or len(p256dh) > 200 or len(auth) > 100:
+    # Yalnız bilinen push sunucuları (SSRF önlemi, bkz. push.uc_adresi_gecerli_mi).
+    if len(uc) > 500 or len(p256dh) > 200 or len(auth) > 100:
         return HttpResponseBadRequest("Abonelik bilgisi geçersiz.")
-    push.abone_kaydet(request.user, uc, p256dh, auth)
+    try:
+        push.abone_kaydet(request.user, uc, p256dh, auth)
+    except ValueError:
+        return HttpResponseBadRequest("Abonelik bilgisi geçersiz.")
     return JsonResponse({"tamam": True})
 
 
+@acik_olmali
 @login_required
 @require_POST
 def abonelik_birak(request):
-    _acik_degilse_404()
     try:
         uc = str(json.loads(request.body.decode("utf-8"))["endpoint"])
     except (ValueError, KeyError, TypeError):
