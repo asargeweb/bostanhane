@@ -43,9 +43,9 @@ jobs:
       YONETICI_TELEFON: "5330000001"
       YONETICI_SIFRE: "ci-gecici-sifre-2026"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
@@ -71,16 +71,21 @@ jobs:
 
       - name: Testler (sırayla)
         run: |
+          # dene_api önce: sipariş üretir; dene_panel'in sipariş listesi kontrolü
+          # boş veritabanında (liste tablosu çizilmeyince) yanlış kırmızı veriyordu.
           kirik=""
-          for f in dene_takvim dene_personel dene_panel dene_siparis_panel dene_talep dene_bildirim dene_odeme dene_api; do
+          mkdir -p ciktilar
+          for f in dene_api dene_takvim dene_personel dene_panel dene_siparis_panel dene_talep dene_bildirim dene_odeme; do
             echo "::group::$f"
-            cikti=$(python "$f.py" 2>&1) || true
-            echo "$cikti"
+            python "$f.py" > "ciktilar/$f.txt" 2>&1 || true
+            cat "ciktilar/$f.txt"
             echo "::endgroup::"
-            if echo "$cikti" | grep -q "SONUÇ: hepsi geçti"; then
+            if grep -q "SONUÇ: hepsi geçti" "ciktilar/$f.txt"; then
               echo "✔ $f"
             else
-              echo "::error::$f geçmedi"
+              # Kırmızı satırları özete taşı: günlüğü açmadan neyin kırıldığı görünsün.
+              hatalar=$(grep -E "^  HATA|Error|SONUÇ" "ciktilar/$f.txt" | head -8 | tr '\n' ' ' | tr -d '%')
+              echo "::error::$f geçmedi: $hatalar"
               kirik="$kirik $f"
             fi
           done
