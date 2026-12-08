@@ -26,7 +26,7 @@
       {% for kart in kartlar %}
         {% with urun=kart.urun kayit=kart.kayit %}
         <div class="kart {% if not kart.satista %}kapali{% endif %}">
-          <a class="gorsel" href="{% url 'urun' urun.slug %}">{% if urun.gorsel %}<img src="{{ urun.gorsel.url }}" alt="{{ urun.ad }}" loading="lazy">{% else %}{{ kart.simge }}{% endif %}</a>
+          <a class="gorsel" href="{% url 'urun' urun.slug %}">{% if urun.gorsel %}<img src="{{ urun.gorsel.url }}" alt="{{ urun.ad }}" loading="lazy">{% else %}<span class="simge" aria-hidden="true">{{ kart.simge }}</span>{% endif %}</a>
           {% if kart.etiket %}<span class="etiket gri">{{ kart.etiket }}</span>
           {% elif kayit.indirimli_mi %}<span class="etiket harman">%{{ kayit.indirim_orani }}</span>{% endif %}
           <div class="alt">

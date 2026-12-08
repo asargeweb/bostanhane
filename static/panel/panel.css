@@ -28,9 +28,9 @@ h1,h2{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em;m
                    min-height:44px;min-width:44px;cursor:pointer}
 
 .sayfa{max-width:640px;margin:0 auto;padding:14px 14px 24px}
-.baslik{font-size:26px;margin:4px 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.baslik small{font-family:Karla,sans-serif;font-size:15px;color:var(--ink2);font-weight:400}
-.ara-baslik{font-size:18px;margin:18px 0 8px}
+.baslik{font-size:20px;margin:4px 0 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.baslik small{font-family:Karla,sans-serif;font-size:13px;color:var(--ink2);font-weight:400}
+.ara-baslik{font-size:16px;margin:18px 0 8px}
 .etiket{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);font-weight:700;margin-bottom:4px}
 .ince{color:var(--ink2);font-size:14px}
 .geri{display:inline-flex;align-items:center;min-height:44px;font-size:15px;text-decoration:none}
@@ -49,11 +49,11 @@ h1,h2{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em;m
 
 /* kartlar */
 .kart{background:var(--beyaz);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
-.kart > b{font-size:22px;display:block}
+.kart > b{font-size:17px;display:block}
 .kart p{margin:8px 0 0}
 .not{background:var(--krem);border-radius:10px;padding:8px 10px}
-.dugme{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:12px;
-       background:var(--yesil);color:#fff;border:0;font:700 16px Karla,sans-serif;text-decoration:none;cursor:pointer;
+.dugme{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:12px;
+       background:var(--yesil);color:#fff;border:0;font:700 15px Karla,sans-serif;text-decoration:none;cursor:pointer;
        width:100%;margin-top:10px}
 .dugme.ikincil{background:var(--beyaz);color:var(--yesil);border:1.5px solid var(--yesil)}
 
@@ -61,13 +61,13 @@ h1,h2{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em;m
 .kesim-serit{display:flex;align-items:center;gap:12px;background:var(--yesil);color:#fff;border-radius:16px;padding:14px;margin-bottom:12px}
 .kesim-serit .etiket{color:rgba(255,255,255,.75)}
 .kesim-serit .ince{display:block;color:rgba(255,255,255,.8)}
-.kesim-serit .sayac{margin-left:auto;font:600 24px Fraunces,Georgia,serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kesim-serit .sayac{margin-left:auto;font:600 18px Fraunces,Georgia,serif;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kesim-serit.bos{background:var(--beyaz);color:var(--ink);border:1px solid var(--line)}
 .kesim-serit.bos .etiket{color:var(--ink3)}
 
 /* dikkat */
 .dikkat{background:#FDF3E6;border:1.5px solid var(--harman);border-radius:16px;padding:12px 14px;margin-bottom:12px}
-.dikkat h2{font-size:17px;color:#8A5A12;margin-bottom:4px}
+.dikkat h2{font-size:15px;color:#8A5A12;margin-bottom:4px}
 .dikkat ul{margin:0;padding-left:18px}
 .dikkat li{padding:6px 0}
 .dikkat a{color:#8A5A12;font-weight:700;display:inline-block;min-height:32px}
@@ -77,10 +77,10 @@ h1,h2{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em;m
 .sayi-kutu{background:var(--beyaz);border:1px solid var(--line);border-radius:16px;padding:12px;min-height:84px;
            display:flex;flex-direction:column;justify-content:center;text-decoration:none;color:var(--ink)}
 .sayi-kutu.genis{grid-column:1 / -1;background:var(--yesil-700);color:#fff;border-color:var(--yesil-700)}
-.sayi-kutu b{font:600 30px Fraunces,Georgia,serif;line-height:1.1}
-.sayi-kutu span{font-size:14px;color:inherit;opacity:.85}
+.sayi-kutu b{font:600 22px Fraunces,Georgia,serif;line-height:1.1}
+.sayi-kutu span{font-size:13px;color:inherit;opacity:.85}
 .ciro > b{color:var(--yesil)}
-.satir-baglanti{display:inline-flex;min-height:44px;align-items:center;font-size:20px;text-decoration:none}
+.satir-baglanti{display:inline-flex;min-height:44px;align-items:center;font-size:15px;text-decoration:none}
 .mahalleler{list-style:none;margin:4px 0 0;padding:0}
 .mahalleler li{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
 
@@ -113,7 +113,7 @@ h1,h2{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em;m
 .rozet.d-iptal{background:#EEE;color:#666}
 .satirlar a{display:flex;flex-direction:column;background:var(--beyaz);border:1px solid var(--line);border-radius:14px;
             padding:14px;text-decoration:none;color:var(--ink);min-height:64px}
-.satirlar a b{font-size:17px}
+.satirlar a b{font-size:15px}
 .satirlar a span{color:var(--ink2);font-size:14px}
 
 /* sipariş detayı */
@@ -172,12 +172,12 @@ h1,h2{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.01em;m
 .urun-karti.isleniyor{opacity:.6}
 .sekme-urunler .arama input,.sekme-urunler .arama button{min-height:44px;font-size:15px}
 .sekme-urunler .haplar a{min-height:40px;font-size:13px;padding:0 12px}
-.sekme-urunler .baslik{font-size:22px;margin-bottom:8px}
+.sekme-urunler .baslik{margin-bottom:8px}
 
 /* alım, talep, özet */
 .gun-gezgini{display:flex;align-items:center;justify-content:space-between;background:var(--beyaz);border:1px solid var(--line);
              border-radius:14px;margin-bottom:12px}
-.gun-gezgini a{min-width:52px;min-height:48px;display:flex;align-items:center;justify-content:center;font-size:26px;text-decoration:none}
+.gun-gezgini a{min-width:52px;min-height:48px;display:flex;align-items:center;justify-content:center;font-size:18px;text-decoration:none}
 .alim li{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--beyaz);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .alim small{display:block;color:var(--ink2);font-size:13px}
 .alim .miktar{font-size:18px;white-space:nowrap}

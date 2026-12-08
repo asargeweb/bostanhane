@@ -4,8 +4,8 @@
 */
 
 .yasal{max-width:760px;margin:0 auto;padding:8px 0 40px;line-height:1.7}
-.yasal h1{font-family:Fraunces,Georgia,serif;font-size:30px;margin:0 0 4px}
-.yasal h2{font-family:Fraunces,Georgia,serif;font-size:21px;margin:30px 0 8px;
+.yasal h1{font-family:Fraunces,Georgia,serif;font-size:24px;margin:0 0 4px}
+.yasal h2{font-family:Fraunces,Georgia,serif;font-size:18px;margin:30px 0 8px;
           padding-top:18px;border-top:1px solid var(--line,#E3DDCD)}
 .yasal h3{font-size:17px;margin:18px 0 6px}
 .yasal p,.yasal li{font-size:16px}
@@ -46,7 +46,7 @@
             border-radius:4px;border-bottom:2px dashed #B23A24}
 
 @media (max-width:560px){
-  .yasal h1{font-size:25px}
+  .yasal h1{font-size:20px}
   .yasal table.bilgi th{width:40%}
   .yasal table.bilgi th,.yasal table.bilgi td{padding:7px 9px;font-size:15px}
 }

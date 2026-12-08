@@ -51,14 +51,15 @@ h1,h2,h3,h4{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.
 .alt-nav a{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11px;
            color:var(--ink2);text-decoration:none;min-width:64px;position:relative}
 .alt-nav a.on{color:var(--yesil);font-weight:700}
-.alt-nav .ikon{font-size:19px;line-height:1.2}
+.alt-nav .ikon{font-size:17px;line-height:1.2;filter:grayscale(1);opacity:.55}
+.alt-nav a.on .ikon{opacity:1}
 .alt-nav .rozet{position:absolute;top:-2px;right:12px;background:var(--harman);color:#fff;
                 font-size:10px;font-weight:700;border-radius:999px;padding:0 5px;min-width:16px;text-align:center}
 
 /* --- sayfa ----------------------------------------------------------- */
 .sayfa{max-width:1120px;margin:0 auto;padding:18px 16px 40px}
 .dar{max-width:560px}
-.baslik{font-size:clamp(24px,6vw,32px);margin:0 0 4px}
+.baslik{font-size:clamp(20px,5vw,24px);margin:0 0 4px}
 .alt-baslik{color:var(--ink2);font-size:14.5px;margin:0 0 18px}
 .blok{background:var(--beyaz);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
 .blok h2{font-size:19px;margin-bottom:10px}
@@ -124,12 +125,14 @@ h1,h2,h3,h4{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.
 .ray .ray-bas{display:none}
 .vitrin-ust{display:flex;align-items:baseline;justify-content:space-between;gap:8px 12px;
             flex-wrap:wrap;margin-bottom:12px}
-.vitrin-ust h1{font-size:24px}
+.vitrin-ust h1{font-size:20px}
 .vitrin-ust span{font-size:13px;color:var(--ink2)}
 .kartlar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .kart{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;position:relative;
       display:flex;flex-direction:column;min-width:0}
-.kart .gorsel{height:96px;display:flex;align-items:center;justify-content:center;font-size:40px;
+/* Görseli olmayan üründe emoji küçük ve tek renk durur (TASARIM-ILKELERI, 08.12). */
+.simge{filter:grayscale(1);opacity:.55}
+.kart .gorsel{height:84px;display:flex;align-items:center;justify-content:center;font-size:26px;
               background:#F7F4EA;text-decoration:none}
 .kart .gorsel img{width:100%;height:100%;object-fit:cover}
 .kart .alt{padding:10px 11px 12px;display:flex;flex-direction:column;flex:1}
@@ -159,14 +162,14 @@ h1,h2,h3,h4{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.
 
 /* --- ürün sayfası ----------------------------------------------------- */
 .urun-sayfa{display:flex;gap:20px;flex-wrap:wrap}
-.urun-gorsel{flex:1 1 260px;max-width:360px;height:220px;background:#F7F4EA;border-radius:16px;
-             display:flex;align-items:center;justify-content:center;font-size:86px;overflow:hidden}
+.urun-gorsel{flex:1 1 260px;max-width:360px;height:160px;background:#F7F4EA;border-radius:16px;
+             display:flex;align-items:center;justify-content:center;font-size:40px;overflow:hidden}
 .urun-gorsel img{width:100%;height:100%;object-fit:cover}
 .urun-bilgi{flex:1 1 300px;min-width:0}
 .urun-bilgi .kategori{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3);margin-bottom:4px}
-.urun-bilgi h1{font-size:28px;margin-bottom:6px}
-.buyuk-fiyat{font-size:27px;font-weight:700;color:var(--yesil);font-variant-numeric:tabular-nums}
-.buyuk-fiyat small{font-size:14px;font-weight:600;color:var(--ink2)}
+.urun-bilgi h1{font-size:22px;margin-bottom:4px}
+.buyuk-fiyat{font-size:20px;font-weight:700;color:var(--yesil);font-variant-numeric:tabular-nums}
+.buyuk-fiyat small{font-size:13px;font-weight:600;color:var(--ink2)}
 .ozellik{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
 .secim{display:flex;gap:10px;align-items:center;margin:16px 0 10px;flex-wrap:wrap}
 .secim .adet{margin:0;width:150px}
@@ -264,8 +267,8 @@ details.blok[open] summary{margin-bottom:12px}
 */
 
 .yasal{max-width:760px;margin:0 auto;padding:8px 0 40px;line-height:1.7}
-.yasal h1{font-family:Fraunces,Georgia,serif;font-size:30px;margin:0 0 4px}
-.yasal h2{font-family:Fraunces,Georgia,serif;font-size:21px;margin:30px 0 8px;
+.yasal h1{font-family:Fraunces,Georgia,serif;font-size:24px;margin:0 0 4px}
+.yasal h2{font-family:Fraunces,Georgia,serif;font-size:18px;margin:30px 0 8px;
           padding-top:18px;border-top:1px solid var(--line,#E3DDCD)}
 .yasal h3{font-size:17px;margin:18px 0 6px}
 .yasal p,.yasal li{font-size:16px}
@@ -306,7 +309,7 @@ details.blok[open] summary{margin-bottom:12px}
             border-radius:4px;border-bottom:2px dashed #B23A24}
 
 @media (max-width:560px){
-  .yasal h1{font-size:25px}
+  .yasal h1{font-size:20px}
   .yasal table.bilgi th{width:40%}
   .yasal table.bilgi th,.yasal table.bilgi td{padding:7px 9px;font-size:15px}
 }

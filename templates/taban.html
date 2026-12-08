@@ -35,7 +35,7 @@
     </nav>
     <div class="ust-sag">
       {% if vitrin_gorunur %}
-        <a class="pill" href="{% url 'sepet' %}">🛒 Sepet · <b>{{ sepet_adet }}</b>{% if sepet_tutar %} · <span class="sayi">{{ sepet_tutar|para }}</span>{% endif %}</a>
+        <a class="pill" href="{% url 'sepet' %}"><span class="simge" aria-hidden="true">🛒</span> Sepet · <b>{{ sepet_adet }}</b>{% if sepet_tutar %} · <span class="sayi">{{ sepet_tutar|para }}</span>{% endif %}</a>
       {% endif %}
       {% if user.is_authenticated %}
         <a class="pill" href="{% url 'hesabim' %}">{{ user.get_short_name }}</a>

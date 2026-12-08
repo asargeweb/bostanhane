@@ -9,7 +9,7 @@
 
 <div class="blok">
   <div class="etiket">Telefon</div>
-  <a class="telefon" href="tel:+90{{ siparis.teslim_telefon }}">📞 {{ siparis.teslim_telefon|telefon }}</a>
+  <a class="telefon" href="tel:+90{{ siparis.teslim_telefon }}"><span class="simge" aria-hidden="true">📞</span> {{ siparis.teslim_telefon|telefon }}</a>
 </div>
 
 <div class="blok">
@@ -17,7 +17,7 @@
   <div class="adres">{{ siparis.teslim_acik_adres }}<br>{{ siparis.teslim_mahalle }} Mahallesi, {{ siparis.teslim_ilce }}</div>
   {% if siparis.teslim_tarif %}<div class="tarif">💬 {{ siparis.teslim_tarif }}</div>{% endif %}
   <a class="btn ikincil" style="margin:12px 0 0" target="_blank" rel="noopener"
-     href="https://www.google.com/maps/search/?api=1&query={{ harita|urlencode }}">🗺 Haritada aç</a>
+     href="https://www.google.com/maps/search/?api=1&query={{ harita|urlencode }}"><span class="simge" aria-hidden="true">🗺</span> Haritada aç</a>
 </div>
 
 {# Kapıda müşteriyle birlikte bakılır: mühürdeki numara bununla aynı ve sağlam mı. #}

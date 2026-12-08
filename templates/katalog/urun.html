@@ -5,7 +5,7 @@
 {% block icerik %}
 <p style="margin:0 0 12px;font-size:14px"><a href="{% url 'vitrin_kategori' urun.kategori.slug %}">‹ {{ urun.kategori.ad }}</a></p>
 <div class="urun-sayfa">
-  <div class="urun-gorsel">{% if urun.gorsel %}<img src="{{ urun.gorsel.url }}" alt="{{ urun.ad }}">{% else %}{{ simge }}{% endif %}</div>
+  <div class="urun-gorsel">{% if urun.gorsel %}<img src="{{ urun.gorsel.url }}" alt="{{ urun.ad }}">{% else %}<span class="simge" aria-hidden="true">{{ simge }}</span>{% endif %}</div>
   <div class="urun-bilgi" data-fiyat="{{ kayit.fiyat|stringformat:'s' }}" data-tampon="{% if urun.tartili_mi %}{{ tampon|stringformat:'s' }}{% else %}0{% endif %}" data-birim="{{ urun.birim.kisaltma }}">
     <div class="kategori">{{ urun.kategori.ad }}</div>
     <h1>{{ urun.ad }}</h1>

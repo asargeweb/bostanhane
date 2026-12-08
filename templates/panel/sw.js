@@ -3,7 +3,7 @@
    Veri (sayfalar, sipariş listesi) ASLA önbelleğe alınmaz: bayat sipariş
    listesi tehlikelidir, yöneticinin gördüğü sayı her zaman canlı olmalı.
    Bağlantı yoksa sayfa yerine "Bağlantı yok — yeniden dene" kutusu gelir. */
-const SURUM = "panel-kabuk-2";   // kabuk değişince artır: eski önbellek silinir
+const SURUM = "panel-kabuk-3";   // kabuk değişince artır: eski önbellek silinir
 const CEVRIMDISI = "{% url 'panel_cevrimdisi' %}";
 const KABUK = [CEVRIMDISI, "{% static 'panel/panel.css' %}", "{% static 'panel/panel.js' %}",
                "{% static 'panel/simge-192.png' %}"];
