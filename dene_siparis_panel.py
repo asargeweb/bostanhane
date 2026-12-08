@@ -46,7 +46,7 @@ if takvim is None:
 SIFRE = "DenemeSifre!2026"
 sa = Kullanici.objects.filter(rol=Rol.SUPER_ADMIN).first()
 if sa is None:
-    sa = Kullanici.objects.create_superuser(telefon="5330000001", sifre=SIFRE,
+    sa = Kullanici.objects.create_superuser(telefon="5330000001", password=SIFRE,
                                             ad_soyad="Deneme Süper")
 sa.set_password(SIFRE); sa.save()
 

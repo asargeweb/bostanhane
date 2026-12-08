@@ -1,0 +1,87 @@
+# Bostanhane testleri bulutta (ORTAK-ALTYAPI 09.12, İş 2).
+# Neden: yerel bilgisayarda aynı anda tek tam test koşabiliyor; bulutta bellek sorunu yok.
+#
+# Testler pytest değil: dene_*.py betikleri aynı veritabanına sırayla yazar, bu yüzden
+# paralel koşamazlar. Her betik sonunda "SONUÇ: hepsi geçti" yazar; yazmazsa iş kırmızı olur.
+# Veritabanı her koşuda sıfırdan kurulur (canlının Procfile sırası + örnek veri).
+# Gizli değer yok: yönetici şifresi yalnız bu geçici veritabanı için sahte bir değerdir.
+name: testler
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: dene_* (${{ matrix.db }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [postgres, sqlite]
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: bostanhane
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      PYTHONIOENCODING: utf-8
+      DJANGO_SETTINGS_MODULE: bostanhane.settings
+      DJANGO_DEBUG: "True"
+      YONETICI_TELEFON: "5330000001"
+      YONETICI_SIFRE: "ci-gecici-sifre-2026"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Paketler
+        run: pip install -r requirements.txt
+
+      - name: Veritabanı adresi
+        if: matrix.db == 'postgres'
+        run: echo "DATABASE_URL=postgres://postgres:postgres@localhost:5432/bostanhane" >> "$GITHUB_ENV"
+
+      - name: Veritabanını kur
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+          python manage.py migrate --noinput -v0
+          python manage.py roller_kur
+          python manage.py ilk_yonetici
+          python manage.py ilk_veri
+          python manage.py ornek_hesaplar
+          python manage.py urun_yukle
+          python manage.py takvim_tazele
+
+      - name: Testler (sırayla)
+        run: |
+          kirik=""
+          for f in dene_takvim dene_personel dene_panel dene_siparis_panel dene_talep dene_bildirim dene_odeme dene_api; do
+            echo "::group::$f"
+            cikti=$(python "$f.py" 2>&1) || true
+            echo "$cikti"
+            echo "::endgroup::"
+            if echo "$cikti" | grep -q "SONUÇ: hepsi geçti"; then
+              echo "✔ $f"
+            else
+              echo "::error::$f geçmedi"
+              kirik="$kirik $f"
+            fi
+          done
+          if [ -n "$kirik" ]; then echo "Geçmeyenler:$kirik"; exit 1; fi
