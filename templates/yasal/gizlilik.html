@@ -1,5 +1,5 @@
 {% extends "taban.html" %}
-{% load push %}
+{% load push istatistik %}
 {% comment %}
   Gizlilik ve Çerez Politikası — `templates/yasal/gizlilik.html`
   xxx işaretli yerler şirket bilgileri gelince doldurulacak.
@@ -73,6 +73,15 @@
   ancak bu durumda siteye giriş yapamaz ve sipariş veremezsiniz.
 </p>
 
+{% istatistik_acik as sayim_acik %}{% if sayim_acik %}
+<h2>Ziyaretçi sayımı</h2>
+<p>
+  Sitenin herkese açık sayfalarında, kendi sunucumuzda çalışan çerezsiz ve kimliksiz
+  bir sayfa sayımı kullanıyoruz: hangi sayfanın kaç kez açıldığını görürüz, sizi tanımayız.
+  IP adresiniz saklanmaz, çerez yazılmaz; hesap, sepet ve sipariş sayfaları sayılmaz.
+  Tarayıcınızda “izlenmeyi istemiyorum” açıksa hiç sayılmazsınız.
+</p>
+{% endif %}
 {% push_acik as bildirim_acik %}{% if bildirim_acik %}
 <h2>Tarayıcı bildirimleri</h2>
 <p>

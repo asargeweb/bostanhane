@@ -261,6 +261,11 @@ from core.hata_takibi import kur as _hata_takibini_kur  # noqa: E402
 HATA_TAKIBI_ACIK = _hata_takibini_kur(SENTRY_DSN, ortam=ayar("SENTRY_ORTAM", "canli"),
                                       surum=ayar("SENTRY_SURUM", ""))
 
+# Ziyaretçi sayımı (Umami, kendi sunucumuz) — ORTAK-ALTYAPI 09.12, İş 5.
+# İkisi de doluysa betik herkese açık sayfalara eklenir; biri boşsa eklenmez.
+UMAMI_URL = ayar("UMAMI_URL", "").strip()          # ör. https://istatistik.asarge.com
+UMAMI_SITE_ID = ayar("UMAMI_SITE_ID", "").strip()
+
 # E-posta: ayar verilmezse Django konsola yazar — geliştirmede istediğimiz bu.
 # Canlıda SMTP bilgileri .env'den gelir.
 EMAIL_HOST = ayar("EMAIL_HOST", "")

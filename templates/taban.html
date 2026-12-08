@@ -1,4 +1,4 @@
-{% load static bostan %}<!DOCTYPE html>
+{% load static bostan istatistik %}<!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="utf-8">
@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Karla:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="{% static 'css/site.css' %}">
+{% umami_betigi %}
 </head>
 <body>
 {% with yol=request.path %}
