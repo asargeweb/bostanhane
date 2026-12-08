@@ -313,3 +313,10 @@ details.blok[open] summary{margin-bottom:12px}
   .yasal table.bilgi th{width:40%}
   .yasal table.bilgi th,.yasal table.bilgi td{padding:7px 9px;font-size:15px}
 }
+
+/* Tarayıcı bildirimi kutusu (ORTAK-ALTYAPI 09.12): sade, tek satır, ikincil. */
+.push-kutu{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0;padding:10px 12px;
+           border:1px solid var(--line);border-radius:12px;background:#fff;font-size:13.5px;color:var(--ink2)}
+.push-kutu .push-metin{flex:1 1 180px}
+.push-dugme{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--yesil);background:#fff;
+            color:var(--yesil);font:700 13.5px Karla,sans-serif;cursor:pointer}

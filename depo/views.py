@@ -198,6 +198,9 @@ def hazir(request, numara):
                               f"mühür {', '.join(p.muhur_no for p in paketler)}")
     # Bulunamayan yoksa mesaj gitmiyor; birden çoksa tek mesajda toplanıyor.
     urun_bulunamadi_bildir(siparis)
+    # Kuryeye tarayıcı bildirimi: yeni teslim hazır. VAPID boşsa hiçbir şey yapmaz.
+    from bildirim.push import kuryelere_yeni_teslim
+    kuryelere_yeni_teslim(siparis)
 
     # Kesin tutarı karttan çek. Başarısızsa hazır durumu geri alınmaz — mal hazır,
     # para sorunu ayrı bir iş; yöneticinin görmesi için not düşülür.

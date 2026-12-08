@@ -1,0 +1,10 @@
+{% load static %}{% if goster %}
+{# İzin yalnız düğmeye basınca istenir; sayfa açılır açılmaz sorulmaz (ORTAK-ALTYAPI 09.12). #}
+<div class="push-kutu" data-push data-anahtar="{{ anahtar }}" data-abone="{% url 'push_abone' %}"
+     data-birak="{% url 'push_birak' %}" data-csrf="{{ csrf_token }}" hidden>
+  <span class="push-metin">{% if aciklama %}{{ aciklama }}{% else %}Bu tarayıcıda bildirim alın.{% endif %}</span>
+  <button type="button" class="push-dugme" data-push-ac>Bildirim al</button>
+  <button type="button" class="push-dugme ikincil" data-push-kapat hidden>Bildirimi kapat</button>
+</div>
+<script src="{% static 'js/bildirim-izin.js' %}" defer></script>
+{% endif %}

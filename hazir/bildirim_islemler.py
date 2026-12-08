@@ -92,6 +92,9 @@ def _gonder(siparis, tur, *args, anahtar_eki="", **kwargs):
     # -- SMS ---------------------------------------------------------------
     telefon = siparis.teslim_telefon or (uye.telefon if uye else "")
     anahtar = _anahtar(siparis, tur, anahtar_eki)
+    # Tarayıcı bildirimi SMS'in çift gönderim korumasına bağlı: anahtar ilk kez
+    # görülüyorsa bir kez gider. Kapalıysa (VAPID boş) push hiçbir şey yapmaz.
+    ilk_kez = not Bildirim.objects.filter(istek_anahtari=anahtar).exists()
     if telefon and not Bildirim.objects.filter(istek_anahtari=anahtar).exists():
         # **Sağlayıcı, satır açılmadan önce seçiliyor.** Seçim hata verebiliyor
         # (vitrin gerçek satışa açık ama sağlayıcı "deneme", ya da başlık boş).
@@ -135,6 +138,11 @@ def _gonder(siparis, tur, *args, anahtar_eki="", **kwargs):
             sonuc = saglayici.gonder(eposta, konu, eposta_metni, eposta_anahtar)
             _sonucu_yaz(bildirim, sonuc)
             cikti.append(bildirim)
+
+    # -- Tarayıcı bildirimi (ORTAK-ALTYAPI 09.12) --------------------------
+    if ilk_kez:
+        from .push import siparis_bildir
+        siparis_bildir(siparis, tur)
 
     return cikti
 

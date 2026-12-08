@@ -1,4 +1,5 @@
 {% extends "taban.html" %}
+{% load push %}
 {% comment %}
   Gizlilik ve Çerez Politikası — `templates/yasal/gizlilik.html`
   xxx işaretli yerler şirket bilgileri gelince doldurulacak.
@@ -71,6 +72,15 @@
   Dilerseniz tarayıcı ayarlarınızdan çerezleri silebilir veya engelleyebilirsiniz;
   ancak bu durumda siteye giriş yapamaz ve sipariş veremezsiniz.
 </p>
+
+{% push_acik as bildirim_acik %}{% if bildirim_acik %}
+<h2>Tarayıcı bildirimleri</h2>
+<p>
+  Yalnızca siz “Bildirim al” derseniz, tarayıcınızın bildirim adresini saklarız ve
+  sipariş durumunu kısa bir cümleyle bildiririz. Bildirimde adınız, adresiniz ya da
+  telefonunuz yazmaz. Aynı düğmeyle ya da tarayıcı ayarlarından istediğiniz an kapatabilirsiniz.
+</p>
+{% endif %}
 
 <h2>Dış bağlantılar ve yüklenen içerikler</h2>
 <p>

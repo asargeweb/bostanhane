@@ -27,6 +27,7 @@ urlpatterns = [
     path("", include("depo.urls")),
     path("", include("lojistik.urls")),
     path("", include("panel.urls")),     # telefon paneli /panel/ (talimat 06.12)
+    path("", include("bildirim.urls")),  # tarayıcı bildirimi; VAPID boşsa 404 (09.12)
 ]
 
 # Yasal metinler girişsiz açılır: sözleşmeyi okumak için üye olmak gerekmez.

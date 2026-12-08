@@ -67,3 +67,10 @@ h2{font-size:17px}
 .bolum-baslik{font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--ink2);margin:18px 0 8px}
 .sebep{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px}
 .sebep input{width:22px;height:22px}
+
+/* Tarayıcı bildirimi kutusu (ORTAK-ALTYAPI 09.12). */
+.push-kutu{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;
+           border:1px solid var(--line);border-radius:12px;background:#fff;font-size:14px;color:var(--ink2)}
+.push-kutu .push-metin{flex:1 1 180px}
+.push-dugme{min-height:44px;padding:0 14px;border-radius:12px;border:1.5px solid var(--yesil);background:#fff;
+            color:var(--yesil);font:700 14px Karla,sans-serif;cursor:pointer}

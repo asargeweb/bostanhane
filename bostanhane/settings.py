@@ -246,6 +246,14 @@ SMS_BASLIK = ayar("SMS_BASLIK", "")
 # anlayamaz.
 SMS_IMZA = ayar("SMS_IMZA", "" if SMS_BASLIK else "Bostanhane")
 
+# Tarayıcı bildirimi (Web Push, VAPID) — ORTAK-ALTYAPI 09.12, İş 1.
+# Üçü de doluysa açık; biri boşsa özellik KAPALI ve kod sessizce hiçbir şey yapmaz.
+# Anahtar çiftini SUNUCU üretip sunucudaki .env'e koyar; depoya girmez.
+VAPID_PUBLIC_KEY = ayar("VAPID_PUBLIC_KEY", "").strip()
+VAPID_PRIVATE_KEY = ayar("VAPID_PRIVATE_KEY", "").strip()
+VAPID_SUBJECT = ayar("VAPID_SUBJECT", "").strip()      # "mailto:..." ya da "https://..."
+WEB_PUSH_ACIK = bool(VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY and VAPID_SUBJECT)
+
 # E-posta: ayar verilmezse Django konsola yazar — geliştirmede istediğimiz bu.
 # Canlıda SMTP bilgileri .env'den gelir.
 EMAIL_HOST = ayar("EMAIL_HOST", "")

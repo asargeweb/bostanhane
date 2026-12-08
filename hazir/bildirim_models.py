@@ -131,3 +131,29 @@ class Bildirim(ZamanDamgali):
         if self.kanal != self.Kanal.SMS:
             return ""
         return sms_parca_sayisi(self.metin)[1]
+
+
+class PushAbonelik(ZamanDamgali):
+    """
+    Bir tarayıcının bildirim aboneliği (Web Push). ORTAK-ALTYAPI 09.12, İş 1.
+
+    Kullanıcı "Bildirim al" deyince tarayıcının verdiği uç adresi ve iki anahtar
+    burada durur. Bir kişinin telefonu ve bilgisayarı ayrı abonelik olur.
+    Tarayıcı aboneliği bırakırsa (sağlayıcı 404/410 döner) kayıt silinir.
+    Kişisel veri yok: uç adresi tarayıcı firmasının rastgele adresidir.
+    """
+
+    kullanici = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                  related_name="push_abonelikleri", verbose_name="kullanıcı")
+    uc_adresi = models.URLField("uç adresi", max_length=500, unique=True)
+    p256dh = models.CharField("p256dh anahtarı", max_length=200)
+    auth = models.CharField("auth anahtarı", max_length=100)
+    son_basari = models.DateTimeField("son başarılı gönderim", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "bildirim aboneliği"
+        verbose_name_plural = "bildirim abonelikleri"
+        ordering = ["-olusturuldu"]
+
+    def __str__(self):
+        return f"{self.kullanici_id} · {self.uc_adresi[:40]}…"

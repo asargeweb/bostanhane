@@ -1,4 +1,5 @@
 {% extends "taban.html" %}
+{% load push %}
 {% block baslik %}Hesabım{% endblock %}
 {% block sayfa_sinifi %}dar{% endblock %}
 {% block icerik %}
@@ -49,6 +50,8 @@
     <button class="btn" type="submit" name="sifre" value="1">Şifreyi değiştir</button>
   </form>
 </details>
+
+{% push_dugmesi "Siparişiniz yola çıkınca ve teslim edilince bu tarayıcıda haber verelim." %}
 
 <form method="post" action="{% url 'cikis' %}" style="text-align:center;margin-top:18px">
   {% csrf_token %}

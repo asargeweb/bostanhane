@@ -1,8 +1,10 @@
 {% extends "kurye/taban.html" %}
+{% load push %}
 {% block baslik %}Bugün{% endblock %}
 {% block icerik %}
 <h1>Bugün · {{ bugun|date:"j F l" }}</h1>
 <p class="alt-yazi">Mahalleler güzergâh sırasıyla.</p>
+{% push_dugmesi "Yeni teslim hazır olunca bu telefonda haber verelim." %}
 {% if dunden_kalanlar %}
   {# Teslim günü geçmiş, hâlâ elde duran paketler. Boşsa başlık hiç görünmez. #}
   <h2 class="bolum-baslik">Dünden kalanlar</h2>
