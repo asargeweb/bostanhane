@@ -254,6 +254,13 @@ VAPID_PRIVATE_KEY = ayar("VAPID_PRIVATE_KEY", "").strip()
 VAPID_SUBJECT = ayar("VAPID_SUBJECT", "").strip()      # "mailto:..." ya da "https://..."
 WEB_PUSH_ACIK = bool(VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY and VAPID_SUBJECT)
 
+# Hata takibi (GlitchTip, Sentry uyumlu) — ORTAK-ALTYAPI 09.12, İş 6.
+# SENTRY_DSN boşsa kapalı. Kişisel veri temizliği core/hata_takibi.py'de.
+SENTRY_DSN = ayar("SENTRY_DSN", "").strip()
+from core.hata_takibi import kur as _hata_takibini_kur  # noqa: E402
+HATA_TAKIBI_ACIK = _hata_takibini_kur(SENTRY_DSN, ortam=ayar("SENTRY_ORTAM", "canli"),
+                                      surum=ayar("SENTRY_SURUM", ""))
+
 # E-posta: ayar verilmezse Django konsola yazar — geliştirmede istediğimiz bu.
 # Canlıda SMTP bilgileri .env'den gelir.
 EMAIL_HOST = ayar("EMAIL_HOST", "")

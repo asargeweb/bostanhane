@@ -76,7 +76,7 @@ jobs:
           # (dene_panel mağaza izolasyonunu onunla dener).
           kirik=""
           mkdir -p ciktilar
-          for f in dene_api dene_siparis_panel dene_takvim dene_personel dene_panel dene_talep dene_bildirim dene_odeme dene_push; do
+          for f in dene_api dene_siparis_panel dene_takvim dene_personel dene_panel dene_talep dene_bildirim dene_odeme dene_push dene_hata; do
             echo "::group::$f"
             python "$f.py" > "ciktilar/$f.txt" 2>&1 || true
             cat "ciktilar/$f.txt"

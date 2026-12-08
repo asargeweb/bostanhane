@@ -10,3 +10,4 @@ django-storages[s3]>=1.14
 whitenoise>=6.8
 gunicorn>=23.0
 pywebpush>=2.0
+sentry-sdk>=2.20,<3  # 3.x ayar adlarını değiştirdi (send_default_pii yok); GlitchTip 2.x ile denenmiş
