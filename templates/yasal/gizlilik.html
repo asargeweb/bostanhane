@@ -1,5 +1,5 @@
 {% extends "taban.html" %}
-{% load push istatistik %}
+{% load push istatistik turnstile %}
 {% comment %}
   Gizlilik ve Çerez Politikası — `templates/yasal/gizlilik.html`
   xxx işaretli yerler şirket bilgileri gelince doldurulacak.
@@ -73,6 +73,14 @@
   ancak bu durumda siteye giriş yapamaz ve sipariş veremezsiniz.
 </p>
 
+{% turnstile_acik as robot_acik %}{% if robot_acik %}
+<h2>Robot koruması</h2>
+<p>
+  Kayıt, giriş ve “mahallemize gelin” formlarında, gönderenin robot olmadığını anlamak için
+  Cloudflare Turnstile kullanıyoruz. Kutu, tarayıcınızdan teknik bilgiler alarak Cloudflare’e
+  sorar; biz Cloudflare’e adınızı, telefonunuzu ya da formdaki başka bir bilgiyi göndermeyiz.
+</p>
+{% endif %}
 {% istatistik_acik as sayim_acik %}{% if sayim_acik %}
 <h2>Ziyaretçi sayımı</h2>
 <p>

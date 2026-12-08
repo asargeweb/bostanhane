@@ -11,6 +11,7 @@
   {% for hata in form.non_field_errors %}<div class="hata-k">{{ hata }}</div>{% endfor %}
   {% include "parcalar/alan.html" with alan=form.telefon %}
   {% include "parcalar/alan.html" with alan=form.sifre %}
+  {% load turnstile %}{% turnstile_kutusu %}
   <button class="btn blok" type="submit" style="margin-top:6px">Giriş yap</button>
 </form>
 <p style="text-align:center;font-size:13px;color:#5B675A;margin:12px 0 0">

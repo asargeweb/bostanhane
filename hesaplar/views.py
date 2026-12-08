@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from core import turnstile
 from core.araclar import para_yaz
 from core.models import IlgiKaydi, Ilce, Mahalle
 from odeme.models import siparis_ozeti
@@ -47,7 +48,11 @@ def kayit(request):
     if request.user.is_authenticated:
         return redirect("hesabim")
     form = KayitFormu(request.POST or None)
-    if request.method == "POST" and form.is_valid():
+    if turnstile.robot_mu(request):
+        # Doğrulanmamış gönderimde form hiç denetlenmez (kayıtlı numara bilgisi sızmasın).
+        messages.error(request, turnstile.HATA_METNI)
+        form = KayitFormu(initial=turnstile.ilk_degerler(request))
+    elif request.method == "POST" and form.is_valid():
         kullanici = form.kaydet()
         eski_anahtar = request.session.session_key
         login(request, kullanici, backend="django.contrib.auth.backends.ModelBackend")
@@ -62,7 +67,11 @@ def giris(request):
     if request.user.is_authenticated:
         return redirect(_sonraki(request))
     form = GirisFormu(request, request.POST or None)
-    if request.method == "POST" and form.is_valid():
+    if turnstile.robot_mu(request):
+        # Şifre denemesi yapılmadan durdurulur: robot şifre deneyemesin.
+        messages.error(request, turnstile.HATA_METNI)
+        form = GirisFormu(request, initial=turnstile.ilk_degerler(request))
+    elif request.method == "POST" and form.is_valid():
         # Django girişte oturum anahtarını değiştirir; ziyaretçi sepetini bulmak
         # için eski anahtarı önceden alıyoruz.
         eski_anahtar = request.session.session_key
@@ -245,7 +254,10 @@ def mahalleme_gelin(request):
     çıkacak. Bu yüzden aynı kişi aynı mahalleyi iki kez gönderirse yeni kayıt
     açılmıyor, zaten gittiğimiz mahalle için de hiç açılmıyor — sayı şişmesin.
     """
-    if request.method == "POST":
+    if turnstile.robot_mu(request):
+        messages.error(request, turnstile.HATA_METNI)
+        form = MahallemeGelinFormu(initial=turnstile.ilk_degerler(request))
+    elif request.method == "POST":
         form = MahallemeGelinFormu(request.POST)
         if form.is_valid():
             # Kural ortak yerde (hesaplar/islemler.py): mobil uygulama da aynısını çağırıyor.
