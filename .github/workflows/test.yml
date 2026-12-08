@@ -71,11 +71,12 @@ jobs:
 
       - name: Testler (sırayla)
         run: |
-          # dene_api önce: sipariş üretir; dene_panel'in sipariş listesi kontrolü
-          # boş veritabanında (liste tablosu çizilmeyince) yanlış kırmızı veriyordu.
+          # Sıra önemli: dene_api sipariş üretir (dene_panel'in sipariş listesi boşken
+          # tablo çizilmiyor), dene_siparis_panel ikinci mağazayı (Karaman) açar
+          # (dene_panel mağaza izolasyonunu onunla dener).
           kirik=""
           mkdir -p ciktilar
-          for f in dene_api dene_takvim dene_personel dene_panel dene_siparis_panel dene_talep dene_bildirim dene_odeme; do
+          for f in dene_api dene_siparis_panel dene_takvim dene_personel dene_panel dene_talep dene_bildirim dene_odeme; do
             echo "::group::$f"
             python "$f.py" > "ciktilar/$f.txt" 2>&1 || true
             cat "ciktilar/$f.txt"
@@ -84,7 +85,7 @@ jobs:
               echo "✔ $f"
             else
               # Kırmızı satırları özete taşı: günlüğü açmadan neyin kırıldığı görünsün.
-              hatalar=$(grep -E "^  HATA|Error|SONUÇ" "ciktilar/$f.txt" | head -8 | tr '\n' ' ' | tr -d '%')
+              hatalar=$( (grep -E "^  HATA" "ciktilar/$f.txt" | head -5; tail -3 "ciktilar/$f.txt") | tr '\n' ' ' | tr -d '%"')
               echo "::error::$f geçmedi: $hatalar"
               kirik="$kirik $f"
             fi
