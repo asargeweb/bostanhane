@@ -675,7 +675,9 @@ kontrol("web: silindi, varsayılan sıradakine geçti",
 # ==========================================================================
 print("— uygulama akışı: kayıt (adresli) → sipariş → iptal (talimat 05.12-3 §5)")
 def akis_uyesi(son):
-    tel = f"5559{timezone.now():%H%M%S}{son}"[:10]
+    # Son hane ayırt edici: eskiden 10 haneye kesilince düşüyordu ve hızlı makinede
+    # (CI) aynı saniyedeki iki üye aynı numarayı alıp birbirini silmeye çalışıyordu.
+    tel = f"5559{timezone.now():%M%S}{son}0"[:10]
     Kullanici.objects.filter(telefon=tel).delete()
     k = APIClient()
     r = k.post("/api/v1/kayit/", {"telefon": tel, "ad_soyad": "Akış Denemesi", "sifre": SIFRE,
