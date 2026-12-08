@@ -12,6 +12,7 @@ Kurallar (SMS'teki gibi):
 
 import json
 import logging
+import re
 
 from django.conf import settings
 from django.utils import timezone
@@ -48,14 +49,30 @@ IZINLI_PUSH_SONEKLERI = (".push.apple.com", ".notify.windows.com")   # Edge masa
 KISI_BASINA_EN_COK_ABONELIK = 10
 
 
+# Katı kalıp: https, küçük harf sunucu adı (yalnız a-z 0-9 . -), isteğe bağlı :443,
+# sonra yalnız görünür ASCII yol. Ters bölü, boşluk, kontrol karakteri, "@" ve
+# sunucu kısmında "%" geçemez — iki ayrıştırıcının adresi farklı okuması
+# (parser differential) bu yolla engellenir.
+_UC_KALIBI = re.compile(r"^https://([a-z0-9.-]+)(?::443)?(/[!-~]*)?$")
+
+
 def uc_adresi_gecerli_mi(uc_adresi):
     from urllib.parse import urlsplit
-    try:
-        parca = urlsplit(uc_adresi)
-    except ValueError:
+    if not isinstance(uc_adresi, str) or "\\" in uc_adresi:
         return False
-    sunucu = (parca.hostname or "").lower()
-    if parca.scheme != "https" or parca.username or parca.password or parca.port not in (None, 443):
+    eslesme = _UC_KALIBI.match(uc_adresi)
+    if not eslesme:
+        return False
+    sunucu = eslesme.group(1)
+    if "@" in uc_adresi.split("/", 3)[2]:
+        return False
+    # Üç okuma aynı sunucuyu söylemeli: kalıp, urlsplit ve gönderimi yapan
+    # requests/urllib3'ün kendi ayrıştırıcısı.
+    try:
+        from urllib3.util import parse_url
+        if urlsplit(uc_adresi).hostname != sunucu or (parse_url(uc_adresi).host or "").lower() != sunucu:
+            return False
+    except Exception:
         return False
     return sunucu in IZINLI_PUSH_SUNUCULARI or sunucu.endswith(IZINLI_PUSH_SONEKLERI)
 

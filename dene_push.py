@@ -67,7 +67,10 @@ with override_settings(**ACIK):
     # SSRF: sunucu abonelik adresine istek atar; iç ağ ya da yabancı adres kabul edilmez.
     for kotu in ["https://127.0.0.1/x", "https://10.0.0.5/x", "https://bostanhane-web:8000/x",
                  "https://kotu.example.com/x", "https://fcm.googleapis.com.kotu.example/x",
-                 "https://fcm.googleapis.com@kotu.example/x", "https://fcm.googleapis.com:8443/x"]:
+                 "https://fcm.googleapis.com@kotu.example/x", "https://fcm.googleapis.com:8443/x",
+                 "https://kotu.example\\@fcm.googleapis.com/x", "https://kotu.example%2f@fcm.googleapis.com/x",
+                 "https://fcm.googleapis.com%2e.kotu.example/x", "https://fcm.googleapis.com /x",
+                 "https://fcm.googleapis.com\t.kotu.example/x", "https://FCM.googleapis.com.kotu.example/x"]:
         r = c.post("/bildirim/abone/", json.dumps({"endpoint": kotu, "keys": {"p256dh": "p", "auth": "a"}}),
                    content_type="application/json")
         kontrol(f"yabancı/iç adres reddedilir: {kotu}", r.status_code == 400
