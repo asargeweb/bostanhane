@@ -72,7 +72,7 @@
     {% for kalem in siparis.kalemler.all %}
       <tr>
         <td>{{ kalem.urun_adi }}</td>
-        <td>{{ kalem.siparis_miktari }} {{ kalem.birim_adi }}</td>
+        <td>{{ kalem.siparis_miktari|miktar:kalem.birim_adi }}</td>
         <td>{{ kalem.birim_fiyat|para }}</td>
         <td>{{ kalem.tutar|para }}</td>
       </tr>

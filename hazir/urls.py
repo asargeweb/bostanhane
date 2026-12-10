@@ -9,7 +9,8 @@ internetteki otomatik saldırı araçları en çok /admin/ adresini dener.
 
 from django.contrib import admin
 from django.urls import include, path
-from django.views.generic import TemplateView
+from django.http import HttpResponse
+from django.views.generic import RedirectView, TemplateView
 from django.conf import settings
 from django.conf.urls.static import static
 
@@ -42,6 +43,22 @@ YASAL_SAYFALAR = [
 urlpatterns += [
     path(adres, TemplateView.as_view(template_name=f"yasal/{sablon}.html"), name=ad)
     for adres, sablon, ad in YASAL_SAYFALAR
+]
+
+# Mağaza başvurularında verilen kısa adres: aynı sayfa, yönlendirmesiz açılır (talimat 05.12-5 B.6).
+urlpatterns += [path("gizlilik/", TemplateView.as_view(template_name="yasal/gizlilik.html"), name="gizlilik_kisa")]
+
+# Tarayıcılar her sayfada /favicon.ico ister; yoksa sunucu günlüğü 404 ile dolar.
+# robots.txt: site açılana kadar sayfalar zaten "noindex"; kişisel ekranlar hiç taranmasın.
+ROBOTS = (
+    "User-agent: *\n"
+    "Disallow: /panel/\nDisallow: /yonetim/\nDisallow: /depo/\nDisallow: /kurye/\n"
+    "Disallow: /hesabim/\nDisallow: /sepet/\nDisallow: /odeme/\nDisallow: /api/\nDisallow: /bildirim/\n"
+)
+urlpatterns += [
+    path("favicon.ico", RedirectView.as_view(url="/" + settings.STATIC_URL.strip("/") + "/img/simge-192.png", permanent=True)),
+    path("robots.txt", lambda request: HttpResponse(ROBOTS, content_type="text/plain; charset=utf-8")),
+    path("csp-rapor/", core_views.csp_rapor, name="csp_rapor"),
 ]
 
 # Geliştirme sırasında ürün görsellerinin görünmesi için

@@ -6,7 +6,18 @@
 {# Site tamamlanana kadar arama motorlarına kapalı. Açılışta bu satır silinecek. #}
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#1F5132">
+<link rel="icon" type="image/png" href="{% static 'img/simge-192.png' %}">
+<link rel="apple-touch-icon" href="{% static 'img/simge-180.png' %}">
 <title>{% block baslik %}Bostanhane{% endblock %} · Bostanhane</title>
+<meta name="description" content="{% block aciklama %}Bostanhane, Beyşehir'de mahalle bazlı çalışan butik online manav. Siparişler kesim saatinde kapanır, taze ürün teslim sabahı hazırlanır.{% endblock %}">
+{# Bağlantı WhatsApp ya da sosyal medyada paylaşılınca çıkan önizleme. #}
+<meta property="og:site_name" content="Bostanhane">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:title" content="{% block og_baslik %}Bostanhane — mahallenizin manavı{% endblock %}">
+<meta property="og:description" content="{% block og_aciklama %}Bostanhane, Beyşehir'de mahalle bazlı çalışan butik online manav. Siparişler kesim saatinde kapanır, taze ürün teslim sabahı hazırlanır.{% endblock %}">
+<meta property="og:url" content="{{ request.build_absolute_uri }}">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/simge-512.png' %}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Karla:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="{% static 'css/site.css' %}">

@@ -25,7 +25,7 @@ iş olurdu ve bir gün kaçırırdık.
 """
 
 from collections import OrderedDict
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 from django.http import Http404
@@ -62,6 +62,20 @@ def _miktar_yaz(sayi, birim_adi):
         metin = f"{sayi:,.3f}".replace(",", "#").replace(".", ",").replace("#", ".")
         metin = metin.rstrip("0").rstrip(",")
     return f"{metin} {birim_adi}"
+
+
+def komsu_teslim_gunleri(magaza, gun):
+    """
+    Önceki ve sonraki teslimat günü (yoksa None).
+
+    Gezinme düğmeleri bir gün ileri-geri gitmiyor: teslimat olmayan güne
+    (pazar, kapalı gün) basınca depo ekranı "bulunamadı" veriyordu.
+    """
+    takvim = (TeslimTakvimi.objects.filter(hizmet_mahallesi__magaza=magaza)
+              .exclude(durum=TeslimTakvimi.Durum.IPTAL))
+    onceki = takvim.filter(tarih__lt=gun).order_by("-tarih").values_list("tarih", flat=True).first()
+    sonraki = takvim.filter(tarih__gt=gun).order_by("tarih").values_list("tarih", flat=True).first()
+    return onceki, sonraki
 
 
 def alim_verisi(magaza, gun):
@@ -146,10 +160,11 @@ def alim(request, tarih):
     veri = alim_verisi(request.magaza, gun)
     if veri is None:
         raise Http404("Bu tarihte teslimat yok.")
+    onceki, sonraki = komsu_teslim_gunleri(request.magaza, gun)
     return render(request, "depo/alim.html", {
         **veri,
-        "onceki": gun - timedelta(days=1),
-        "sonraki": gun + timedelta(days=1),
+        "onceki": onceki,
+        "sonraki": sonraki,
         "simdi": timezone.now(),
     })
 

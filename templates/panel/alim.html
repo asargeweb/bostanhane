@@ -4,9 +4,9 @@
 <a class="geri" href="{% url 'panel_daha' %}">‹ Daha fazlası</a>
 <h1 class="baslik">Alım listesi</h1>
 <nav class="gun-gezgini" aria-label="Gün">
-  <a href="?tarih={{ onceki|date:'Y-m-d' }}" aria-label="Önceki gün">‹</a>
+  {% if onceki %}<a href="?tarih={{ onceki|date:'Y-m-d' }}" aria-label="Önceki teslimat günü">‹</a>{% else %}<span></span>{% endif %}
   <b>{{ gun|date:"j F l" }}</b>
-  <a href="?tarih={{ sonraki|date:'Y-m-d' }}" aria-label="Sonraki gün">›</a>
+  {% if sonraki %}<a href="?tarih={{ sonraki|date:'Y-m-d' }}" aria-label="Sonraki teslimat günü">›</a>{% else %}<span></span>{% endif %}
 </nav>
 {% if not veri %}
   <p class="bos">Bu tarihte teslimat yok.</p>

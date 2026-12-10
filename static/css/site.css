@@ -85,7 +85,8 @@ h1,h2,h3,h4{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.
 .btn.blok{width:100%}
 .btn.kucuk{padding:7px 13px;font-size:13px}
 .btn[disabled]{background:var(--ink3);cursor:not-allowed}
-.baglanti{background:none;border:none;padding:0;color:var(--ink2);font:13px Karla,sans-serif;
+/* Telefonda parmakla basılabilsin: görünüş aynı, dokunma alanı 44 px (kalite turu 11.12). */
+.baglanti{background:none;border:none;padding:0 6px;min-height:44px;color:var(--ink2);font:14px Karla,sans-serif;
           text-decoration:underline;text-decoration-color:var(--line);cursor:pointer}
 
 /* --- formlar --------------------------------------------------------- */
@@ -145,12 +146,12 @@ h1,h2,h3,h4{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.
 .kart .uyari-metni{font-size:11.5px;color:var(--ink3);margin-top:3px}
 .kart form{margin-top:auto;padding-top:8px}
 .kart.kapali .gorsel,.kart.kapali .alt{opacity:.5}
-.etiket{position:absolute;top:8px;left:8px;background:var(--filiz);color:#fff;font-size:10.5px;
+.etiket{position:absolute;top:8px;left:8px;background:var(--filiz);color:#fff;font-size:12px;
         padding:2px 8px;border-radius:999px;font-weight:700}
 .etiket.harman{background:var(--harman)}
 .etiket.gri{background:#8A968A}
 .kart .rozetler{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 4px}
-.kart .hap{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 8px}
+.kart .hap{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px}
 .kart .hap.taze{background:#F2F7EF;color:var(--yesil)}
 .kart .hap.kargo{background:#FDF3E6;color:#8A5A12}
 .adet{display:flex;align-items:center;border:1px solid var(--line);border-radius:999px;overflow:hidden;
@@ -201,11 +202,11 @@ h1,h2,h3,h4{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacing:-.
 .sip-k .ozet{font-size:13px;color:var(--ink2)}
 .sip-k .tut{font-size:15px;font-weight:700;color:var(--yesil);margin-top:4px;font-variant-numeric:tabular-nums}
 .sip-k .eksik{font-size:12px;color:#8A5A12;margin-top:4px}
-.durum{font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;background:#EEF2EC;color:var(--ink2);white-space:nowrap}
+.durum{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:#EEF2EC;color:var(--ink2);white-space:nowrap}
 .durum.alindi,.durum.kesildi,.durum.hazirlaniyor{background:var(--acik-yesil);color:#2E5B2A}
 .durum.yolda{background:#FDF3E6;color:#8A5A12}
 .durum.iptal,.durum.teslim_edilemedi{background:#FBEDEA;color:var(--hata)}
-.deneme{display:inline-block;background:var(--harman);color:#fff;font-size:10.5px;font-weight:700;
+.deneme{display:inline-block;background:var(--harman);color:#fff;font-size:12px;font-weight:700;
         border-radius:999px;padding:1px 8px;margin-left:6px}
 
 /* --- sepet ----------------------------------------------------------- */
@@ -312,6 +313,9 @@ details.blok[open] summary{margin-bottom:12px}
   .yasal h1{font-size:20px}
   .yasal table.bilgi th{width:40%}
   .yasal table.bilgi th,.yasal table.bilgi td{padding:7px 9px;font-size:15px}
+  /* Dört sütunlu ürün tablosu 390 px telefonda 16 px taşıyordu (kalite turu 11.12). */
+  .yasal table.urunler th,.yasal table.urunler td{padding:6px 5px;font-size:14px}
+  .yasal table.urunler th:not(:first-child){white-space:normal}
 }
 
 /* Tarayıcı bildirimi kutusu (ORTAK-ALTYAPI 09.12): sade, tek satır, ikincil. */

@@ -18,7 +18,8 @@ h2{font-size:17px}
 .ust .bolum{background:rgba(255,255,255,.15);border-radius:999px;padding:3px 12px;font-size:15px;font-weight:700}
 .ust .sag{margin-left:auto;display:flex;gap:14px;align-items:center;font-size:15px}
 .ust .sag a,.ust .sag button{color:#fff}
-.ust .sag button{background:none;border:none;font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+.ust .sag button{background:none;border:none;font:inherit;text-decoration:underline;cursor:pointer;
+                 padding:10px 6px;margin:-10px -6px}   /* dokunma alanı büyük, görünüş aynı */
 .sayfa{max-width:900px;margin:0 auto;padding:18px 16px 60px}
 .geri{display:inline-block;font-size:16px;margin-bottom:10px}
 .mesaj{border-radius:12px;padding:12px 16px;margin-bottom:12px;font-size:15px;border:1px solid}

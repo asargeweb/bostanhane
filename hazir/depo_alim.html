@@ -82,8 +82,8 @@
 {% endif %}
 
 <div class="alim-gezinme">
-  <a class="btn ikincil" href="{% url 'depo_alim' onceki|date:'Y-m-d' %}">‹ {{ onceki|date:"j F" }}</a>
-  <a class="btn ikincil" href="{% url 'depo_alim' sonraki|date:'Y-m-d' %}">{{ sonraki|date:"j F" }} ›</a>
+  {% if onceki %}<a class="btn ikincil" href="{% url 'depo_alim' onceki|date:'Y-m-d' %}">‹ {{ onceki|date:"j F" }}</a>{% else %}<span></span>{% endif %}
+  {% if sonraki %}<a class="btn ikincil" href="{% url 'depo_alim' sonraki|date:'Y-m-d' %}">{{ sonraki|date:"j F" }} ›</a>{% endif %}
 </div>
 
 <script>

@@ -49,4 +49,7 @@
   .yasal h1{font-size:20px}
   .yasal table.bilgi th{width:40%}
   .yasal table.bilgi th,.yasal table.bilgi td{padding:7px 9px;font-size:15px}
+  /* Dört sütunlu ürün tablosu 390 px telefonda 16 px taşıyordu (kalite turu 11.12). */
+  .yasal table.urunler th,.yasal table.urunler td{padding:6px 5px;font-size:14px}
+  .yasal table.urunler th:not(:first-child){white-space:normal}
 }

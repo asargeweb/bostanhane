@@ -45,7 +45,9 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SECURE_HSTS_SECONDS = 3600
+    # Bir yıl (SUNUCU 11.12). Alt alan adları ve "preload" bilerek yok: başka
+    # alt alan adımız https olmadan açılırsa kilitlenmesin.
+    SECURE_HSTS_SECONDS = 31536000
     X_FRAME_OPTIONS = "DENY"
 
 # --------------------------------------------------------------------------
@@ -105,6 +107,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
 ]
 
 ROOT_URLCONF = "bostanhane.urls"
@@ -269,6 +272,37 @@ UMAMI_SITE_ID = ayar("UMAMI_SITE_ID", "").strip()
 # Robot koruması (Cloudflare Turnstile) — ORTAK-ALTYAPI 09.12, İş 4. İkisi de doluysa açık.
 TURNSTILE_SITE_KEY = ayar("TURNSTILE_SITE_KEY", "").strip()
 TURNSTILE_SECRET_KEY = ayar("TURNSTILE_SECRET_KEY", "").strip()
+
+# İçerik güvenlik politikası (CSP) — SUNUCU 11.12: önce YALNIZ RAPOR.
+# Tarayıcı hiçbir şeyi engellemez; kurala uymayan yükleme /csp-rapor/ ucuna
+# bildirilir ve günlüğe düşer. Birkaç gün temiz kalırsa zorunlu (SECURE_CSP) yapılır.
+# 'unsafe-inline' şimdilik şart: birkaç şablonda satır içi <script> ve style="" var.
+from django.utils.csp import CSP  # noqa: E402
+
+def _koken(adres):
+    adres = (adres or "").strip().rstrip("/")
+    if not adres.startswith(("https://", "http://")):
+        adres = "https://" + adres if adres else ""
+    return "/".join(adres.split("/")[:3]) if adres else ""
+
+_umami = _koken(UMAMI_URL)
+_medya = _koken(ayar("S3_PUBLIC_URL", ""))
+SECURE_CSP_REPORT_ONLY = {
+    "default-src": [CSP.SELF],
+    "script-src": [CSP.SELF, CSP.UNSAFE_INLINE, "https://challenges.cloudflare.com"] + ([_umami] if _umami else []),
+    "style-src": [CSP.SELF, CSP.UNSAFE_INLINE, "https://fonts.googleapis.com"],
+    "font-src": [CSP.SELF, "https://fonts.gstatic.com"],
+    "img-src": [CSP.SELF, "data:", "blob:"] + ([_medya] if _medya else []),
+    "connect-src": [CSP.SELF] + ([_umami] if _umami else []),
+    "frame-src": ["https://challenges.cloudflare.com"],
+    "worker-src": [CSP.SELF],
+    "manifest-src": [CSP.SELF],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.SELF],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+    "report-uri": "/csp-rapor/",
+}
 
 # E-posta: ayar verilmezse Django konsola yazar — geliştirmede istediğimiz bu.
 # Canlıda SMTP bilgileri .env'den gelir.

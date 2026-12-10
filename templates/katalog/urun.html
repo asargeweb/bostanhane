@@ -1,6 +1,7 @@
 {% extends "taban.html" %}
 {% load bostan %}
 {% block baslik %}{{ urun.ad }}{% endblock %}
+{% block og_baslik %}{{ urun.ad }} · Bostanhane{% endblock %}
 {% block kesim %}{% include "parcalar/kesim.html" %}{% endblock %}
 {% block icerik %}
 <p style="margin:0 0 12px;font-size:14px"><a href="{% url 'vitrin_kategori' urun.kategori.slug %}">‹ {{ urun.kategori.ad }}</a></p>

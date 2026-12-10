@@ -63,3 +63,37 @@ def gun_gun_mahalleler(magaza):
         for deger, ad in Gun.choices
         if deger in kova
     ]
+
+
+# -- CSP raporu ---------------------------------------------------------------
+import json as _json
+import logging as _logging
+from urllib.parse import urlsplit as _urlsplit
+
+from django.http import HttpResponse as _HttpResponse
+from django.views.decorators.csrf import csrf_exempt as _csrf_exempt
+from django.views.decorators.http import require_POST as _require_POST
+
+_csp_gunlugu = _logging.getLogger("bostanhane.csp")
+
+
+@_csrf_exempt          # tarayıcı raporu çerezsiz ve jetonsuz gönderir; uç yalnız günlüğe yazar
+@_require_POST
+def csp_rapor(request):
+    """
+    Tarayıcının "bu yükleme kurala uymadı" bildirimi (CSP yalnız-rapor modunda).
+    Yalnız kuralın adı ve engellenen kaynağın SUNUCU adı yazılır: tam adres,
+    sorgu dizesi ya da sayfa içeriği kişisel veri taşıyabilir, günlüğe girmez.
+    """
+    if len(request.body) > 8192:
+        return _HttpResponse(status=413)
+    try:
+        rapor = _json.loads(request.body or b"{}").get("csp-report") or {}
+    except (ValueError, AttributeError):
+        return _HttpResponse(status=400)
+    kural = str(rapor.get("effective-directive") or rapor.get("violated-directive") or "?")[:60]
+    kaynak = str(rapor.get("blocked-uri") or "")
+    kaynak = _urlsplit(kaynak).netloc or kaynak.split(":")[0][:20]
+    sayfa = _urlsplit(str(rapor.get("document-uri") or "")).path[:80]
+    _csp_gunlugu.warning("CSP ihlali: %s ← %s (sayfa %s)", kural, kaynak or "?", sayfa)
+    return _HttpResponse(status=204)

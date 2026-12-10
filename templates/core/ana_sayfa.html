@@ -1,4 +1,4 @@
-{# Bostanhane — yayına hazırlık sayfası. Dosya yolu: templates/core/ana_sayfa.html #}
+{% load static %}{# Bostanhane — yayına hazırlık sayfası. Dosya yolu: templates/core/ana_sayfa.html #}
 <!DOCTYPE html>
 <html lang="tr">
 <head>
@@ -6,8 +6,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {# Site tamamlanana kadar arama motorlarına kapalı. Açılışta bu satır silinecek. #}
 <meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="{% static 'img/simge-192.png' %}">
+<link rel="apple-touch-icon" href="{% static 'img/simge-180.png' %}">
 <title>Bostanhane — Mahallenizin manavı, teslim gününde kapınızda</title>
 <meta name="description" content="Bostanhane, Beyşehir'de mahalle bazlı çalışan butik online manav. Siparişler kesim saatinde kapanır, taze ürün teslim sabahı hazırlanır.">
+<meta property="og:site_name" content="Bostanhane">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:title" content="Bostanhane — Mahallenizin manavı, teslim gününde kapınızda">
+<meta property="og:description" content="Bostanhane, Beyşehir'de mahalle bazlı çalışan butik online manav. Siparişler kesim saatinde kapanır, taze ürün teslim sabahı hazırlanır.">
+<meta property="og:url" content="{{ request.build_absolute_uri }}">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/simge-512.png' %}">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Karla:wght@400;500;700&display=swap">
 <style>
   :root{

@@ -412,16 +412,17 @@ def _alim_gunu(magaza):
 def alim(request):
     from datetime import date
 
-    from depo.alim import alim_verisi   # hesap depo ekranıyla ortak
+    from depo.alim import alim_verisi, komsu_teslim_gunleri   # hesap depo ekranıyla ortak
 
     try:
         gun = date.fromisoformat(request.GET.get("tarih", ""))
     except ValueError:
         gun = _alim_gunu(request.magaza)
     veri = alim_verisi(request.magaza, gun)
+    onceki, sonraki = komsu_teslim_gunleri(request.magaza, gun)
     return render(request, "panel/alim.html", {
         "sekme": "daha", "gun": gun, "veri": veri,
-        "onceki": gun - timedelta(days=1), "sonraki": gun + timedelta(days=1),
+        "onceki": onceki, "sonraki": sonraki,
     })
 
 
