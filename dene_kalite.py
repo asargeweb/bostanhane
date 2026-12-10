@@ -102,6 +102,12 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
     kontrol("günlüğe kural ve sunucu adı yazılır, kişisel veri yazılmaz",
             yakalanan and "kotu.example.com" in yakalanan[-1] and "5321112233" not in yakalanan[-1]
             and "a@b.co" not in yakalanan[-1], yakalanan)
+    yakalanan.clear()
+    sahte = {"csp-report": {"effective-directive": "script-src\nSAHTE SATIR yonetici girisi",
+                            "blocked-uri": "https://a.com\r\nSAHTE", "document-uri": "https://x/\nSAHTE"}}
+    c.post("/csp-rapor/", json.dumps(sahte), content_type="application/csp-report", **HOST)
+    kontrol("rapordaki satır sonu günlüğe girmez (log injection)",
+            yakalanan and "\n" not in yakalanan[-1] and "\r" not in yakalanan[-1] and "yonetici" not in yakalanan[-1], yakalanan)
     kontrol("büyük rapor reddedilir", c.post("/csp-rapor/", "x" * 9000, content_type="application/json", **HOST).status_code == 413)
     kontrol("bozuk rapor 400", c.post("/csp-rapor/", "{bozuk", content_type="application/json", **HOST).status_code == 400)
     kontrol("GET kabul edilmez", c.get("/csp-rapor/", **HOST).status_code == 405)

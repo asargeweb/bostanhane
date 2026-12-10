@@ -77,6 +77,13 @@ from django.views.decorators.http import require_POST as _require_POST
 _csp_gunlugu = _logging.getLogger("bostanhane.csp")
 
 
+def _temiz(deger, kalip):
+    """Değer kalıba tam uyuyorsa kendisi, uymuyorsa '?'."""
+    import re
+    deger = str(deger or "")
+    return deger if re.fullmatch(kalip, deger) else "?"
+
+
 @_csrf_exempt          # tarayıcı raporu çerezsiz ve jetonsuz gönderir; uç yalnız günlüğe yazar
 @_require_POST
 def csp_rapor(request):
@@ -91,9 +98,11 @@ def csp_rapor(request):
         rapor = _json.loads(request.body or b"{}").get("csp-report") or {}
     except (ValueError, AttributeError):
         return _HttpResponse(status=400)
-    kural = str(rapor.get("effective-directive") or rapor.get("violated-directive") or "?")[:60]
-    kaynak = str(rapor.get("blocked-uri") or "")
-    kaynak = _urlsplit(kaynak).netloc or kaynak.split(":")[0][:20]
-    sayfa = _urlsplit(str(rapor.get("document-uri") or "")).path[:80]
-    _csp_gunlugu.warning("CSP ihlali: %s ← %s (sayfa %s)", kural, kaynak or "?", sayfa)
+    # Rapor dışarıdan gelir: günlüğe yalnız izin verilen karakterler girer, yoksa
+    # satır sonu ile sahte günlük satırı eklenebilirdi (log injection).
+    kural = _temiz(rapor.get("effective-directive") or rapor.get("violated-directive"), r"[a-z-]{1,40}")
+    ham = str(rapor.get("blocked-uri") or "")
+    kaynak = _temiz(_urlsplit(ham).netloc or ham.split(":")[0], r"[A-Za-z0-9.-]{1,80}")
+    sayfa = _temiz(_urlsplit(str(rapor.get("document-uri") or "")).path, r"/[A-Za-z0-9/._-]{0,80}")
+    _csp_gunlugu.warning("CSP ihlali: %s ← %s (sayfa %s)", kural, kaynak, sayfa)
     return _HttpResponse(status=204)
