@@ -30,6 +30,7 @@ Anahtarlarda numara ve IP açık yazılmaz, SECRET_KEY ile HMAC'lenir (KVKK).
 
 import hashlib
 import hmac
+import ipaddress
 import logging
 import time
 
@@ -48,25 +49,33 @@ GENEL_NUMARA_SINIRI = 50                           # numara, IP'den bağımsız
 IP_SINIRI, IP_PENCERESI = 20, 60
 SINIR_METNI = "Çok fazla giriş denemesi yapıldı. Lütfen 15 dakika sonra tekrar deneyin."
 
-# Caddy önde; REMOTE_ADDR onun adresi. Caddy dışarıdan gelen X-Forwarded-For'a
-# güvenmiyor, gerçek istemci adresini tek değer olarak yazıyor (SUNUCU, 12.12).
-# Yalnızca istek gerçekten yerel vekilden geldiyse o başlığa bakılır; doğrudan
-# gelen biri başlığı uydurarak kendine yeni IP veremesin.
-GUVENILIR_VEKILLER = {"127.0.0.1", "::1"}
+# Caddy önde. Caddy dışarıdan gelen X-Forwarded-For'a güvenmiyor, gerçek istemci
+# adresini tek değer olarak yazıyor (SUNUCU, 12.12). Konteyner Docker köprü
+# ağında olduğu için REMOTE_ADDR 127.0.0.1 değil, ağ geçidi (172.x) — ilk sürüm
+# yalnız 127.0.0.1'e baktığından canlıda bütün müşteriler tek IP görünüyordu.
+# Kural: REMOTE_ADDR özel ağda ya da yerelse (127/8, ::1, 10/8, 172.16/12,
+# 192.168/16) istek vekilden gelmiştir, başlığa bakılır. Genel adresten doğrudan
+# gelen birinin uydurduğu başlık yok sayılır.
+def _ozel_mi(adres):
+    try:
+        ip = ipaddress.ip_address(adres)
+    except ValueError:
+        return False
+    return ip.is_private or ip.is_loopback
 
 
 def _ip_sinirina_tabi(ip):
     """
-    Başlıksız yerel adres (vekilin kendisi) IP sınırına girmez: canlıda her istek
-    Caddy'den X-Forwarded-For ile gelir; başlıksız 127.0.0.1 ancak sunucunun içinden
-    gelir (deneme, komut). Numara sınırı onlarda da geçerli.
+    Başlıksız iç adres (vekil, konteyner ağı) IP sınırına girmez: canlıda her
+    müşteri isteği Caddy'den X-Forwarded-For ile gelir; başlıksız iç adres ancak
+    sunucunun içinden gelir (deneme, komut). Numara sınırları onlarda da geçerli.
     """
-    return bool(ip) and ip not in GUVENILIR_VEKILLER
+    return bool(ip) and not _ozel_mi(ip)
 
 
 def istemci_ip(request):
     adres = (request.META.get("REMOTE_ADDR") or "") if request is not None else ""
-    if adres in GUVENILIR_VEKILLER:
+    if _ozel_mi(adres):
         ileten = request.META.get("HTTP_X_FORWARDED_FOR", "")
         if ileten:
             # Birden çok değer gelirse en sağdaki, vekilin kendi yazdığıdır.
@@ -137,15 +146,18 @@ def deneme_say(request, telefon):
     """Denemeyi sayar (şifreye bakmadan önce). Sınır aşıldıysa True."""
     def say():
         cift, genel, ip = _anahtarlar(request, telefon)
-        asildi = False
+        # Sıra önemli ve engellenen istek sonraki sayaçlara dokunmaz: yoksa tek bir
+        # adresten gelen, zaten engellenmiş istekler numaranın genel sayacını
+        # doldurup müşteriyi her yerden kilitlerdi (güvenlik incelemesi, 12.12).
+        # Böylece bir adres genel sayaca 15 dakikada en çok 5 ekleyebilir.
         if ip is not None and _artir(ip, IP_PENCERESI) > IP_SINIRI:
-            asildi = True
+            return True
         if _artir(cift, NUMARA_PENCERESI) > NUMARA_SINIRI:
-            asildi = True
+            return True
         if _artir(genel, NUMARA_PENCERESI) > GENEL_NUMARA_SINIRI:
             log.warning("Bir numaraya çok adresten giriş denemesi (genel sınır aşıldı)")
-            asildi = True
-        return asildi
+            return True
+        return False
     return _guvenli(say, False)
 
 

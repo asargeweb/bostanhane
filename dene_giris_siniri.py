@@ -40,17 +40,19 @@ admin = deneme_uyesi("5550007733", rol=Rol.SUPER_ADMIN) if hasattr(Rol, "SUPER_A
 if admin is not None:
     admin.is_superuser = True; admin.is_staff = True; admin.save()
 
+# Canlıda Django'ya Caddy'nin adresi değil Docker ağ geçidi gelir (SUNUCU, 12.12).
+VEKIL = "172.18.0.1"
 ip_sira = iter(range(1, 250))
 def yeni_ip():
-    return f"203.0.113.{next(ip_sira)}"
+    return f"45.67.89.{next(ip_sira)}"
 
 def web(telefon, sifre, ip):
-    c = Client(REMOTE_ADDR="127.0.0.1", HTTP_X_FORWARDED_FOR=ip)
+    c = Client(REMOTE_ADDR=VEKIL, HTTP_X_FORWARDED_FOR=ip)
     r = c.post("/giris/", {"telefon": telefon, "sifre": sifre}, HTTP_HOST="localhost")
     return r, ("_auth_user_id" in c.session)
 
 def api(telefon, sifre, ip):
-    c = Client(REMOTE_ADDR="127.0.0.1", HTTP_X_FORWARDED_FOR=ip)
+    c = Client(REMOTE_ADDR=VEKIL, HTTP_X_FORWARDED_FOR=ip)
     return c.post("/api/v1/giris/", {"telefon": telefon, "sifre": sifre},
                   content_type="application/json", HTTP_HOST="localhost")
 
@@ -74,7 +76,7 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
     print("— pencere bitince yeniden denenebilir (kalıcı kilit yok)")
     ip = yeni_ip()
     for i in range(6): web(uye.telefon, "yanlis", ip)
-    istek = type("R", (), {"META": {"REMOTE_ADDR": "127.0.0.1", "HTTP_X_FORWARDED_FOR": ip}})()
+    istek = type("R", (), {"META": {"REMOTE_ADDR": VEKIL, "HTTP_X_FORWARDED_FOR": ip}})()
     for anahtar in giris_siniri._anahtarlar(istek, uye.telefon):
         kayit = caches["giris"].get(anahtar)
         if kayit: caches["giris"].set(anahtar, (kayit[0], time.time() - 1))
@@ -90,9 +92,20 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
             not girdi and giris_siniri.SINIR_METNI in r.content.decode())
     caches["giris"].clear()
 
+    print("— tek adres, engellendikten sonra da denemeye devam etse müşteriyi kilitleyemez")
+    # Ön denetimi olmayan yol (yönetim paneli formu doğrudan authenticate çağırır).
+    from django.contrib.auth import authenticate
+    ip = yeni_ip()
+    istek = type("R", (), {"META": {"REMOTE_ADDR": VEKIL, "HTTP_X_FORWARDED_FOR": ip}})()
+    for i in range(60):          # 5'ten sonrası engelleniyor; genel sayaca yazılmamalı
+        authenticate(istek, username=uye.telefon, password="yanlis")
+    r, girdi = web(uye.telefon, SIFRE, yeni_ip())
+    kontrol("tek adresten 60 deneme sonrası müşteri başka adresten girer", girdi)
+    caches["giris"].clear()
+
     print("— deneme şifreden önce sayılır")
     ip = yeni_ip()
-    for i in range(5): giris_siniri.deneme_say(type("R", (), {"META": {"REMOTE_ADDR": "127.0.0.1", "HTTP_X_FORWARDED_FOR": ip}})(), uye.telefon)
+    for i in range(5): giris_siniri.deneme_say(type("R", (), {"META": {"REMOTE_ADDR": VEKIL, "HTTP_X_FORWARDED_FOR": ip}})(), uye.telefon)
     r, girdi = web(uye.telefon, SIFRE, ip)
     kontrol("sayaç 5'teyken (sonuçlanmamış istekler) 6. deneme reddedilir", not girdi)
     caches["giris"].clear()
@@ -128,13 +141,13 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
     if admin is not None:
         print("— /yonetim/ girişi de aynı sınırda")
         ip = yeni_ip()
-        c = Client(REMOTE_ADDR="127.0.0.1", HTTP_X_FORWARDED_FOR=ip)
+        c = Client(REMOTE_ADDR=VEKIL, HTTP_X_FORWARDED_FOR=ip)
         for i in range(5):
             c.post("/yonetim/login/", {"username": admin.telefon, "password": "yanlis"}, HTTP_HOST="localhost")
         c.post("/yonetim/login/", {"username": admin.telefon, "password": SIFRE}, HTTP_HOST="localhost")
         kontrol("yönetim paneline 6. denemede doğru şifreyle de girilemez", "_auth_user_id" not in c.session)
         caches["giris"].clear()
-        c = Client(REMOTE_ADDR="127.0.0.1", HTTP_X_FORWARDED_FOR=yeni_ip())
+        c = Client(REMOTE_ADDR=VEKIL, HTTP_X_FORWARDED_FOR=yeni_ip())
         c.post("/yonetim/login/", {"username": admin.telefon, "password": SIFRE}, HTTP_HOST="localhost")
         kontrol("sınır yokken yönetim paneline doğru şifreyle girilir (karşı deneme)", "_auth_user_id" in c.session)
 
@@ -148,20 +161,33 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
     r, girdi = web(uye2.telefon, SIFRE, yeni_ip())
     kontrol("başka IP'den aynı numara girer", girdi)
 
+    print("— Docker ağ geçidi arkasında iki müşteri ayrı sayılır")
+    caches["giris"].clear()
+    ip_a, ip_b = yeni_ip(), yeni_ip()
+    for i in range(5): web(uye.telefon, "yanlis", ip_a)
+    r, girdi = web(uye.telefon, SIFRE, ip_a)
+    kontrol("A adresi 6. denemede durur", not girdi)
+    r, girdi = web(uye.telefon, SIFRE, ip_b)
+    kontrol("B adresi aynı numarayla ilk denemede girer (aynı ağ geçidinden gelse de)", girdi)
+    for ip_x in ("172.18.0.1", "10.0.0.5", "192.168.1.10", "::1", "127.0.0.1"):
+        kontrol(f"{ip_x} vekil sayılır, XFF okunur",
+                giris_siniri.istemci_ip(type("R", (), {"META": {"REMOTE_ADDR": ip_x, "HTTP_X_FORWARDED_FOR": "198.51.100.7"}})()) == "198.51.100.7")
+    caches["giris"].clear()
+
     print("— uydurma X-Forwarded-For'a güvenilmez")
     kontrol("yerel vekilden gelen başlık okunur",
             giris_siniri.istemci_ip(type("R", (), {"META": {"REMOTE_ADDR": "127.0.0.1", "HTTP_X_FORWARDED_FOR": "198.51.100.7"}})()) == "198.51.100.7")
     kontrol("dışarıdan doğrudan gelen başlık yok sayılır",
-            giris_siniri.istemci_ip(type("R", (), {"META": {"REMOTE_ADDR": "198.51.100.9", "HTTP_X_FORWARDED_FOR": "1.2.3.4"}})()) == "198.51.100.9")
+            giris_siniri.istemci_ip(type("R", (), {"META": {"REMOTE_ADDR": "45.67.88.9", "HTTP_X_FORWARDED_FOR": "1.2.3.4"}})()) == "45.67.88.9")
     kontrol("birden çok değerde en sağdaki (vekilin yazdığı) alınır",
             giris_siniri.istemci_ip(type("R", (), {"META": {"REMOTE_ADDR": "127.0.0.1", "HTTP_X_FORWARDED_FOR": "1.2.3.4, 198.51.100.8"}})()) == "198.51.100.8")
 
     caches["giris"].clear()
-    c = Client(REMOTE_ADDR="127.0.0.1")
+    c = Client(REMOTE_ADDR=VEKIL)
     for i in range(25):
         c.post("/giris/", {"telefon": f"55501{i:05d}", "sifre": "yanlis"}, HTTP_HOST="localhost")
     r, girdi = web(uye2.telefon, SIFRE, "127.0.0.1")
-    c = Client(REMOTE_ADDR="127.0.0.1")
+    c = Client(REMOTE_ADDR=VEKIL)
     c.post("/giris/", {"telefon": uye2.telefon, "sifre": SIFRE}, HTTP_HOST="localhost")
     kontrol("başlıksız yerel istek (sunucu içi) IP sınırına girmez", "_auth_user_id" in c.session)
     ip = yeni_ip()
@@ -172,7 +198,7 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
         imlec.execute("SELECT cache_key FROM bostanhane_giris_sayaci")
         anahtarlar = " ".join(satir[0] for satir in imlec.fetchall())
     kontrol("tabloda sayaç var", "giris:" in anahtarlar)
-    kontrol("anahtarlarda telefon ve IP yok", uye2.telefon not in anahtarlar and "203.0.113" not in anahtarlar)
+    kontrol("anahtarlarda telefon ve IP yok", uye2.telefon not in anahtarlar and "45.67.89" not in anahtarlar)
 
     print("— önbellek tablosu yoksa giriş kapanmaz")
     caches["giris"].clear()
