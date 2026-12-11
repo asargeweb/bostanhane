@@ -67,14 +67,20 @@ def form_hatasi(form, alan_adlari=None):
     return hata(ilk, alanlar=alanlar)
 
 
+EN_BUYUK_MIKTAR = Decimal("1000000")
+
+
 def miktar_oku(deger):
     """'1,5' de '1.5' de 1.5 de olur. Okunamazsa None."""
     if deger is None or deger == "":
         return None
     try:
-        return Decimal(str(deger).replace(",", "."))
+        sayi = Decimal(str(deger).replace(",", "."))
     except (InvalidOperation, ValueError):
         return None
+    # "NaN", "Infinity", "1e999" Decimal'e girer ama karşılaştırma ve hesapta
+    # patlar (500). Sepet satırına sığmayan değer de okunamamış sayılır.
+    return sayi if sayi.is_finite() and abs(sayi) < EN_BUYUK_MIKTAR else None
 
 
 def sayi_oku(deger):

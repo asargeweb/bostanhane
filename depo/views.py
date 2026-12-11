@@ -40,9 +40,11 @@ depo_gerekli = personel_gerekli(DEPO_ROLLERI, "Depo ekranı")
 
 def _miktar(metin):
     try:
-        return Decimal(str(metin).replace(",", ".").strip())
+        sayi = Decimal(str(metin).replace(",", ".").strip())
     except (InvalidOperation, TypeError):
         return None
+    # "NaN"/"Infinity" Decimal'e girer ama karşılaştırmada patlar (500).
+    return sayi if sayi.is_finite() and abs(sayi) < 1000000 else None
 
 
 def erken_kesebilir_mi(kullanici):

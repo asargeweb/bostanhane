@@ -30,9 +30,12 @@ from .vitrin_araclari import teslimat_sec as teslimat_secimi
 
 def _miktar(metin):
     try:
-        return Decimal(str(metin).replace(",", "."))
+        sayi = Decimal(str(metin).replace(",", "."))
     except (InvalidOperation, TypeError):
         return None
+    # "NaN", "Infinity", "1e999" Decimal'e girer ama karşılaştırma ve hesapta
+    # patlar (500, 12.12 gece turu). Sepet satırına sığmayan değer okunamamış sayılır.
+    return sayi if sayi.is_finite() and abs(sayi) < 1000000 else None
 
 
 def _geri(request, varsayilan="sepet"):

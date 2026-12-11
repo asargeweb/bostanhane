@@ -126,7 +126,7 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
     kontrol("boş sepetle ikinci sipariş çıkmaz", Siparis.objects.filter(uye=uye).count() == once + 1)
 
     print("— depo: kesim, toplama, tartım, hazır")
-    p = Client(); p.force_login(paketleme)
+    p = Client(raise_request_exception=False); p.force_login(paketleme)
     r = p.get(f"/depo/toplama/{sip.numara}/", **H)
     kontrol("kesilmemiş günde toplama açılmaz", r.status_code == 302 and f"/depo/gun/{takvim.pk}/" in r["Location"], r.status_code)
     r = p.post(f"/depo/gun/{takvim.pk}/kes/", **H)
@@ -145,8 +145,10 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
     r = p.post(f"/depo/toplama/{sip.numara}/hazir/", **H)
     sip.refresh_from_db()
     kontrol("tartılmamışken hazır denemez", sip.durum == Siparis.Durum.KESILDI, sip.durum)
-    for ad, deger in [("harf", "iki"), ("eksi", "-1"), ("kesirli adet", "1,5")]:
-        p.post(yol, {"miktar": deger}, **H)
+    for ad, deger in [("harf", "iki"), ("eksi", "-1"), ("kesirli adet", "1,5"),
+                      ("NaN", "NaN"), ("Infinity", "Infinity")]:
+        kod = p.post(yol, {"miktar": deger}, **H).status_code
+        kontrol(f"tartım 500 vermez: {ad}", kod != 500, kod)
         kalem.refresh_from_db()
         kontrol(f"tartım reddedilir: {ad}", kalem.teslim_miktari is None, kalem.teslim_miktari)
     kontrol("tartım GET kabul edilmez", p.get(yol, **H).status_code == 405)
@@ -297,6 +299,34 @@ try:
 except Exception as e:
     ikinci_kesim = type(e).__name__
 kontrol("aynı gün ikinci kez kesilemez (eski nesneyle bile)", ikinci_kesim == "ValidationError", ikinci_kesim)
+
+print("— sepet miktarı: NaN / Infinity / çok büyük sayı 500 vermez")
+from rest_framework.test import APIClient
+from siparis.models import SepetKalemi
+mc = Client(raise_request_exception=False); mc.force_login(uye)
+ac = APIClient(raise_request_exception=False); ac.force_authenticate(uye)
+mu_bal = bal
+kodlar = []
+for d in ["NaN", "sNaN", "Infinity", "1e999"]:
+    kodlar.append(mc.post(f"/sepet/ekle/{mu_bal.pk}/", {"miktar": d}, **H).status_code)
+    kodlar.append(ac.post("/api/v1/sepet/kalemler/", {"urun_slug": mu_bal.urun.slug, "miktar": d},
+                          format="json", **H).status_code)
+kalem_ = SepetKalemi.objects.filter(sepet__uye=uye).first()
+if kalem_:
+    for d in ["NaN", "sNaN", "Infinity", "1e999"]:
+        kodlar.append(mc.post(f"/sepet/kalem/{kalem_.pk}/", {"miktar": d}, **H).status_code)
+        kodlar.append(ac.patch(f"/api/v1/sepet/kalemler/{kalem_.pk}/", {"miktar": d},
+                               format="json", **H).status_code)
+kontrol("hiçbir istek 500 vermez", kalem_ is not None and 500 not in kodlar, kodlar)
+kontrol("API okunamayan miktara 400 der", kodlar[1] == 400, kodlar[1])
+SepetKalemi.objects.filter(sepet__uye=uye).delete()
+from katalog.admin import fiyat_oku, sayi_oku_sessiz
+def _fiyat(d):
+    try: return fiyat_oku(d)
+    except ValueError: return "red"
+kontrol("panel fiyat/stok okuyucu NaN/Infinity'yi reddeder",
+        [_fiyat(d) for d in ("NaN", "Infinity")] == ["red", "red"]
+        and [sayi_oku_sessiz(d) for d in ("NaN", "Infinity")] == [None, None])
 
 # Deneme veritabanını sonraki denemelere temiz bırak.
 takvim.kurye = None; takvim.save(update_fields=["kurye", "guncellendi"])

@@ -88,9 +88,13 @@ def sayi_oku(metin, basamak):
     if "," in metin:
         metin = metin.replace(".", "").replace(",", ".")
     try:
-        return Decimal(metin).quantize(Decimal(1).scaleb(-basamak))
+        sayi = Decimal(metin).quantize(Decimal(1).scaleb(-basamak))
     except InvalidOperation:
         raise ValueError
+    # "NaN" quantize'dan sessizce geçer, sonraki karşılaştırmada patlar (500).
+    if not sayi.is_finite():
+        raise ValueError
+    return sayi
 
 
 def fiyat_oku(metin):
