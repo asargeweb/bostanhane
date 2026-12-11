@@ -1,0 +1,168 @@
+"""
+Giriş deneme sınırı (12.12 gece turu, SUNUCU onayı): web, mobil API ve /yonetim/
+girişinde numara başına 15 dakikada 5 başarısız deneme, IP başına dakikada 20 deneme.
+"""
+import os, django
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "bostanhane.settings")
+django.setup()
+from django.test.utils import setup_test_environment
+setup_test_environment()
+
+import time
+
+from django.core.cache import caches
+from django.core.management import call_command
+from django.db import connection
+from django.test import Client, override_settings
+
+from hesaplar import giris_siniri
+from hesaplar.models import Kullanici, Rol
+
+hata = 0
+def kontrol(ad, kosul, ek=""):
+    global hata
+    print(f"  {'OK  ' if kosul else 'HATA'} {ad} {'' if kosul else ek}")
+    if not kosul: hata += 1
+
+call_command("createcachetable", verbosity=0)
+caches["giris"].clear()
+
+SIFRE = "Deneme-Sifre-2026!"
+def deneme_uyesi(telefon, **ek):
+    k, _ = Kullanici.objects.get_or_create(telefon=telefon, defaults={"ad_soyad": "Sınır Deneme", "rol": Rol.UYE, **ek})
+    for alan, deger in ek.items(): setattr(k, alan, deger)
+    k.is_active = True; k.set_password(SIFRE); k.save()
+    return k
+
+uye = deneme_uyesi("5550007711")
+uye2 = deneme_uyesi("5550007722")
+admin = deneme_uyesi("5550007733", rol=Rol.SUPER_ADMIN) if hasattr(Rol, "SUPER_ADMIN") else None
+if admin is not None:
+    admin.is_superuser = True; admin.is_staff = True; admin.save()
+
+ip_sira = iter(range(1, 250))
+def yeni_ip():
+    return f"203.0.113.{next(ip_sira)}"
+
+def web(telefon, sifre, ip):
+    c = Client(REMOTE_ADDR="127.0.0.1", HTTP_X_FORWARDED_FOR=ip)
+    r = c.post("/giris/", {"telefon": telefon, "sifre": sifre}, HTTP_HOST="localhost")
+    return r, ("_auth_user_id" in c.session)
+
+def api(telefon, sifre, ip):
+    c = Client(REMOTE_ADDR="127.0.0.1", HTTP_X_FORWARDED_FOR=ip)
+    return c.post("/api/v1/giris/", {"telefon": telefon, "sifre": sifre},
+                  content_type="application/json", HTTP_HOST="localhost")
+
+with override_settings(ALLOWED_HOSTS=["localhost"]):
+    print("— web: numara başına 5 başarısız deneme")
+    ip = yeni_ip()
+    for i in range(5):
+        r, girdi = web(uye.telefon, "yanlis-sifre", ip)
+    metin = r.content.decode()
+    kontrol("5. yanlış denemede hâlâ 'şifre hatalı'", "hatalı" in metin and giris_siniri.SINIR_METNI not in metin)
+    r, girdi = web(uye.telefon, SIFRE, yeni_ip())
+    kontrol("6. denemede doğru şifre de beklemeye takılır (başka IP'den bile)",
+            not girdi and giris_siniri.SINIR_METNI in r.content.decode(), r.status_code)
+    r, girdi = web(uye2.telefon, SIFRE, ip)
+    kontrol("başka numara etkilenmez", girdi)
+    r, girdi = web("0555 000 77 11", SIFRE, yeni_ip())
+    kontrol("numaranın yazım biçimi sınırı aşmaz (0555 000 77 11)", not girdi)
+
+    print("— pencere bitince yeniden denenebilir (kalıcı kilit yok)")
+    anahtar = giris_siniri._anahtar("numara", uye.telefon)
+    sayi, _bitis = caches["giris"].get(anahtar)
+    caches["giris"].set(anahtar, (sayi, time.time() - 1))
+    r, girdi = web(uye.telefon, SIFRE, yeni_ip())
+    kontrol("süre dolunca doğru şifreyle girilir", girdi, r.status_code)
+
+    print("— başarılı giriş sayacı sıfırlar")
+    ip = yeni_ip()
+    for i in range(4): web(uye.telefon, "yanlis", ip)
+    web(uye.telefon, SIFRE, ip)
+    for i in range(4): web(uye.telefon, "yanlis", ip)
+    r, girdi = web(uye.telefon, SIFRE, ip)
+    kontrol("4 yanlış + doğru + 4 yanlış sonrası girilebilir", girdi)
+
+    print("— kayıtlı olmayan numara: aynı mesajlar (numara sızmaz)")
+    ip = yeni_ip()
+    r_kayitli, _ = web(uye2.telefon, "yanlis", ip)
+    r_yok, _ = web("5559998877", "yanlis", ip)
+    hata_kayitli = [m for m in r_kayitli.context["form"].non_field_errors()]
+    hata_yok = [m for m in r_yok.context["form"].non_field_errors()]
+    kontrol("yanlış şifre ile olmayan numara aynı mesajı alır", hata_kayitli == hata_yok, (hata_kayitli, hata_yok))
+    for i in range(5): r_yok, _ = web("5559998877", "yanlis", ip)
+    kontrol("olmayan numara da beklemeye düşer (sınır mesajı aynı)",
+            giris_siniri.SINIR_METNI in r_yok.content.decode())
+
+    print("— mobil API")
+    caches["giris"].clear()
+    ip = yeni_ip()
+    for i in range(5): r = api(uye.telefon, "yanlis", ip)
+    kontrol("5. yanlış deneme 400", r.status_code == 400, r.status_code)
+    r = api(uye.telefon, SIFRE, ip)
+    kontrol("6. deneme 429, token yok", r.status_code == 429 and "token" not in r.json(), r.status_code)
+    kontrol("API mesajı Türkçe ve genel", r.json().get("hata") == giris_siniri.SINIR_METNI, r.content[:120])
+
+    if admin is not None:
+        print("— /yonetim/ girişi de aynı sınırda")
+        ip = yeni_ip()
+        c = Client(REMOTE_ADDR="127.0.0.1", HTTP_X_FORWARDED_FOR=ip)
+        for i in range(5):
+            c.post("/yonetim/login/", {"username": admin.telefon, "password": "yanlis"}, HTTP_HOST="localhost")
+        c.post("/yonetim/login/", {"username": admin.telefon, "password": SIFRE}, HTTP_HOST="localhost")
+        kontrol("yönetim paneline 6. denemede doğru şifreyle de girilemez", "_auth_user_id" not in c.session)
+        caches["giris"].clear()
+        c = Client(REMOTE_ADDR="127.0.0.1", HTTP_X_FORWARDED_FOR=yeni_ip())
+        c.post("/yonetim/login/", {"username": admin.telefon, "password": SIFRE}, HTTP_HOST="localhost")
+        kontrol("sınır yokken yönetim paneline doğru şifreyle girilir (karşı deneme)", "_auth_user_id" in c.session)
+
+    print("— IP başına dakikada 20 deneme")
+    caches["giris"].clear()
+    ip = yeni_ip()
+    for i in range(20):
+        web(f"55500{i:05d}", "yanlis", ip)          # her seferinde başka numara
+    r, girdi = web(uye2.telefon, SIFRE, ip)
+    kontrol("21. deneme aynı IP'den doğru şifreyle de durur", not girdi and giris_siniri.SINIR_METNI in r.content.decode())
+    r, girdi = web(uye2.telefon, SIFRE, yeni_ip())
+    kontrol("başka IP'den aynı numara girer", girdi)
+
+    print("— uydurma X-Forwarded-For'a güvenilmez")
+    kontrol("yerel vekilden gelen başlık okunur",
+            giris_siniri.istemci_ip(type("R", (), {"META": {"REMOTE_ADDR": "127.0.0.1", "HTTP_X_FORWARDED_FOR": "198.51.100.7"}})()) == "198.51.100.7")
+    kontrol("dışarıdan doğrudan gelen başlık yok sayılır",
+            giris_siniri.istemci_ip(type("R", (), {"META": {"REMOTE_ADDR": "198.51.100.9", "HTTP_X_FORWARDED_FOR": "1.2.3.4"}})()) == "198.51.100.9")
+    kontrol("birden çok değerde en sağdaki (vekilin yazdığı) alınır",
+            giris_siniri.istemci_ip(type("R", (), {"META": {"REMOTE_ADDR": "127.0.0.1", "HTTP_X_FORWARDED_FOR": "1.2.3.4, 198.51.100.8"}})()) == "198.51.100.8")
+
+    caches["giris"].clear()
+    c = Client(REMOTE_ADDR="127.0.0.1")
+    for i in range(25):
+        c.post("/giris/", {"telefon": f"55501{i:05d}", "sifre": "yanlis"}, HTTP_HOST="localhost")
+    r, girdi = web(uye2.telefon, SIFRE, "127.0.0.1")
+    c = Client(REMOTE_ADDR="127.0.0.1")
+    c.post("/giris/", {"telefon": uye2.telefon, "sifre": SIFRE}, HTTP_HOST="localhost")
+    kontrol("başlıksız yerel istek (sunucu içi) IP sınırına girmez", "_auth_user_id" in c.session)
+    ip = yeni_ip()
+    for i in range(20): web(f"55502{i:05d}", "yanlis", ip)
+
+    print("— KVKK: önbellek tablosunda numara ve IP açık yazılmaz")
+    with connection.cursor() as imlec:
+        imlec.execute("SELECT cache_key FROM bostanhane_giris_sayaci")
+        anahtarlar = " ".join(satir[0] for satir in imlec.fetchall())
+    kontrol("tabloda sayaç var", "giris:" in anahtarlar)
+    kontrol("anahtarlarda telefon ve IP yok", uye2.telefon not in anahtarlar and "203.0.113" not in anahtarlar)
+
+    print("— önbellek tablosu yoksa giriş kapanmaz")
+    caches["giris"].clear()
+    with override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+                                   "giris": {"BACKEND": "django.core.cache.backends.db.DatabaseCache",
+                                             "LOCATION": "olmayan_tablo"}}):
+        r, girdi = web(uye2.telefon, SIFRE, yeni_ip())
+        kontrol("tablo yokken doğru şifreyle girilir", girdi, r.status_code)
+        r, girdi = web(uye2.telefon, "yanlis", yeni_ip())
+        kontrol("tablo yokken yanlış şifre yine reddedilir", not girdi)
+
+caches["giris"].clear()
+print(f"\nSONUÇ: {'hepsi geçti' if hata == 0 else f'{hata} hata'}")
+raise SystemExit(1 if hata else 0)

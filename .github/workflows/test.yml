@@ -62,6 +62,7 @@ jobs:
           python manage.py check
           python manage.py makemigrations --check --dry-run
           python manage.py migrate --noinput -v0
+          python manage.py createcachetable
           python manage.py roller_kur
           python manage.py ilk_yonetici
           python manage.py ilk_veri
@@ -76,7 +77,7 @@ jobs:
           # (dene_panel mağaza izolasyonunu onunla dener).
           kirik=""
           mkdir -p ciktilar
-          for f in dene_api dene_siparis_panel dene_takvim dene_personel dene_panel dene_talep dene_bildirim dene_odeme dene_push dene_hata dene_istatistik dene_turnstile dene_kalite dene_web_akis dene_web_siparis; do
+          for f in dene_api dene_siparis_panel dene_takvim dene_personel dene_panel dene_talep dene_bildirim dene_odeme dene_push dene_hata dene_istatistik dene_turnstile dene_kalite dene_web_akis dene_web_siparis dene_giris_siniri; do
             echo "::group::$f"
             python "$f.py" > "ciktilar/$f.txt" 2>&1 || true
             cat "ciktilar/$f.txt"

@@ -1,1 +1,1 @@
-web: python manage.py migrate --noinput && python manage.py collectstatic --noinput && python manage.py roller_kur && python manage.py ilk_yonetici && python manage.py ilk_veri && gunicorn bostanhane.wsgi --bind 0.0.0.0:$PORT --workers 2
+web: python manage.py migrate --noinput && python manage.py createcachetable && python manage.py collectstatic --noinput && python manage.py roller_kur && python manage.py ilk_yonetici && python manage.py ilk_veri && gunicorn bostanhane.wsgi --bind 0.0.0.0:$PORT --workers 2

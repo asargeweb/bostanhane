@@ -197,6 +197,19 @@ if not DEBUG and DATABASES["default"]["ENGINE"].endswith("sqlite3"):
 # --------------------------------------------------------------------------
 AUTH_USER_MODEL = "hesaplar.Kullanici"
 
+# Giriş deneme sınırı (12.12, SUNUCU onayı): web, mobil ve /yonetim/ girişinin
+# hepsi bu arka uçtan geçer. Ayrıntı hesaplar/giris_siniri.py.
+AUTHENTICATION_BACKENDS = ["hesaplar.giris_siniri.SinirliGirisArkaUcu"]
+
+# "default" Django'nun varsayılanı (süreç içi) kalır. Giriş sayaçları gunicorn
+# işçileri arasında paylaşılmalı; o yüzden veritabanı tablosunda. Tablo
+# `createcachetable` ile kurulur (Procfile ve CI'da); yoksa giriş yine çalışır.
+CACHES = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    "giris": {"BACKEND": "django.core.cache.backends.db.DatabaseCache",
+              "LOCATION": "bostanhane_giris_sayaci"},
+}
+
 # Site üyeleri /giris/ ekranından girer; yönetim paneli kendi girişini kullanır.
 LOGIN_URL = "giris"
 # Oturum 30 gün: telefon paneli (/panel/) ana ekrandan açılıyor, yönetici her

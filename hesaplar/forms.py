@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from core.models import Il, Ilce, Mahalle
 
+from . import giris_siniri
 from .models import Adres, Kullanici, Rol, telefon_dogrula, telefon_duzelt
 
 TELEFON_KUTUSU = forms.TextInput(attrs={
@@ -83,12 +84,18 @@ class GirisFormu(forms.Form):
     def __init__(self, request=None, *args, **kwargs):
         self.request = request
         self.kullanici = None
+        self.sinirda = False      # API 429 dönsün diye
         super().__init__(*args, **kwargs)
 
     def clean(self):
         veri = super().clean()
         telefon, sifre = veri.get("telefon"), veri.get("sifre")
         if telefon and sifre:
+            # Asıl sınır kimlik doğrulama arka ucunda; burada yalnız doğru mesaj
+            # gösterilsin diye önceden bakılıyor (yoksa "şifre hatalı" denirdi).
+            if giris_siniri.sinirda_mi(self.request, telefon):
+                self.sinirda = True
+                raise forms.ValidationError(giris_siniri.SINIR_METNI)
             self.kullanici = authenticate(self.request, username=telefon_duzelt(telefon),
                                           password=sifre)
             if self.kullanici is None:

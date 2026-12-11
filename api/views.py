@@ -142,6 +142,8 @@ def giris(request):
     form = GirisFormu(request, data={"telefon": request.data.get("telefon", ""),
                                      "sifre": request.data.get("sifre", "")})
     if not form.is_valid():
+        if form.sinirda:
+            return hata(form.errors["__all__"][0], status.HTTP_429_TOO_MANY_REQUESTS)
         return form_hatasi(form)
     token, _ = Token.objects.get_or_create(user=form.kullanici)
     return Response({"token": token.key, "uye": cikti.uye_ciktisi(form.kullanici, adresler=True)})
