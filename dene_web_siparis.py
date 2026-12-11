@@ -225,6 +225,39 @@ except ValidationError:
 iadeler = OdemeIslemi.objects.filter(siparis=sip, tur=OdemeIslemi.Tur.IADE, durum="basarili").count()
 kontrol("ikinci karar reddedilir, tek iade", ikinci == "reddedildi" and iadeler == 1, (ikinci, iadeler))
 
+print("— sorun fotoğrafı: tahmin edilemez ad, talep başına en çok 3")
+import io, tempfile
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
+from talep.models import TalepGorseli
+
+def resim(ad):
+    b = io.BytesIO(); Image.new("RGB", (4, 4), "red").save(b, "PNG")
+    return SimpleUploadedFile(ad, b.getvalue(), content_type="image/png")
+
+with tempfile.TemporaryDirectory() as medya, override_settings(
+        DEBUG=True, MEDIA_ROOT=medya,
+        STORAGES={"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+                  "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}):
+    fc = Client(); fc.force_login(uye)
+    adres = f"/hesabim/siparisler/{sip.numara}/sorun/"
+    fc.post(adres, {"tur": "kusurlu", "aciklama": "Ezik geldi.",
+                    "fotograflar": [resim("IMG_20261212_101010.png"), resim("image.png")]}, **H)
+    acik = Talep.objects.filter(siparis=sip, durum=Talep.Durum.ACIK).first()
+    adlar = [g.gorsel.name for g in acik.gorseller.all()] if acik else []
+    kontrol("iki fotoğraf kaydedildi", len(adlar) == 2, adlar)
+    kontrol("telefonun verdiği ad dosya adında yok",
+            adlar and not any("IMG_" in a or "image" in a for a in adlar) and all(a.endswith(".png") for a in adlar), adlar)
+    fc.post(adres, {"tur": "kusurlu", "aciklama": "Bir de bunlar.",
+                    "fotograflar": [resim("a.png"), resim("b.png")]}, **H)
+    kontrol("ikinci gönderim açık talebi 3'ün üstüne çıkaramaz",
+            TalepGorseli.objects.filter(talep=acik).count() == 2,
+            TalepGorseli.objects.filter(talep=acik).count())
+    fc.post(adres, {"tur": "kusurlu", "aciklama": "Son bir tane.", "fotograflar": [resim("c.png")]}, **H)
+    kontrol("toplam 3'e kadar eklenir", TalepGorseli.objects.filter(talep=acik).count() == 3)
+    for g in TalepGorseli.objects.filter(talep=acik): g.gorsel.delete(save=False)
+    TalepGorseli.objects.filter(talep=acik).delete()
+
 print("— çift iptal: ikinci istek stoğu bir daha geri vermez")
 from siparis.islemler import musteri_iptal
 from odeme.islemler import provizyon_al

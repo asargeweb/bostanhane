@@ -6,6 +6,9 @@ Kutuya ne yazılırsa yazılsın `telefon_duzelt` ile 10 haneye iner; modele
 temizlenmiş hali gider.
 """
 
+import os
+import uuid
+
 from django import forms
 from django.contrib.auth import authenticate, password_validation
 from django.utils import timezone
@@ -342,4 +345,10 @@ class TalepFormu(forms.Form):
         for resim in resimler:
             if resim.size > self.EN_BUYUK_BOYUT:
                 raise forms.ValidationError(f"“{resim.name}” 5 MB'tan büyük.")
+        for resim in resimler:
+            # Telefonun verdiği ad ("image.jpg", "IMG_20261212_101010.jpg") tahmin
+            # edilebilir; nesne depolama genel adresle açıldığında kovadaki fotoğraf
+            # o adla herkese açık olurdu (12.12 gece turu). Uzantı korunur.
+            uzanti = os.path.splitext(resim.name)[1].lower()[:10]
+            resim.name = f"{uuid.uuid4().hex}{uzanti}"
         return resimler

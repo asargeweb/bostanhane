@@ -345,6 +345,13 @@ def talep_bildir(request, numara):
             talep = talep_ac(siparis, request.user, veri["tur"], veri["aciklama"],
                              kalem=veri["kalem"])
             baslangic = talep.gorseller.count()
+            yeni = veri.get("fotograflar") or []
+            # Açık talep varsa talep_ac onu döner; fotoğraflar ona eklenir. Sınır
+            # talebin toplamında, yoksa her gönderimde 3 daha eklenebilirdi.
+            if yeni and baslangic + len(yeni) > TalepFormu.EN_FAZLA_FOTOGRAF:
+                raise ValidationError(
+                    f"Bir bildirime en fazla {TalepFormu.EN_FAZLA_FOTOGRAF} fotoğraf eklenebilir; "
+                    f"bu bildirimde {baslangic} fotoğraf var.")
             for sira, resim in enumerate(veri.get("fotograflar") or [], start=baslangic):
                 TalepGorseli.objects.create(talep=talep, gorsel=resim, sira=sira)
     except ValidationError as hata:
