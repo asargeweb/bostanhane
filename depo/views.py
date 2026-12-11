@@ -12,6 +12,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -184,16 +185,22 @@ def tartim(request, numara, pk):
 @require_POST
 def hazir(request, numara):
     siparis = _toplanacak_siparis(request, numara)
-    if siparis.durum != Siparis.Durum.KESILDI:
-        messages.error(request, "Bu sipariş zaten hazır ya da toplamaya açık değil.")
-        return redirect("depo_toplama", numara=numara)
-    if siparis.kalemler.filter(teslim_miktari__isnull=True).exists():
-        messages.error(request, "Tartılmamış ürün var. Hepsini tartın ya da \"bulunamadı\" deyin.")
-        return redirect("depo_toplama", numara=numara)
-    # Paneldeki "hazırlandı" işlemiyle aynı iki alan.
-    siparis.durum = Siparis.Durum.HAZIRLANIYOR
-    siparis.hazirlandi_zamani = timezone.now()
-    siparis.save(update_fields=["durum", "hazirlandi_zamani", "guncellendi"])
+    # Satır kilitli okunur: "hazır"a iki kez hızlı dokunulursa ikinci istek
+    # birincinin bitmesini bekler, durumu HAZIRLANIYOR görür ve ikinci mühür,
+    # ikinci bildirim çıkmaz.
+    with transaction.atomic():
+        siparis.durum = (Siparis.objects.select_for_update()
+                         .values_list("durum", flat=True).get(pk=siparis.pk))
+        if siparis.durum != Siparis.Durum.KESILDI:
+            messages.error(request, "Bu sipariş zaten hazır ya da toplamaya açık değil.")
+            return redirect("depo_toplama", numara=numara)
+        if siparis.kalemler.filter(teslim_miktari__isnull=True).exists():
+            messages.error(request, "Tartılmamış ürün var. Hepsini tartın ya da \"bulunamadı\" deyin.")
+            return redirect("depo_toplama", numara=numara)
+        # Paneldeki "hazırlandı" işlemiyle aynı iki alan.
+        siparis.durum = Siparis.Durum.HAZIRLANIYOR
+        siparis.hazirlandi_zamani = timezone.now()
+        siparis.save(update_fields=["durum", "hazirlandi_zamani", "guncellendi"])
     # Mühür numarası: şimdilik sipariş başına bir paket (etiket basımı sonra gelecek).
     paketler = paketleri_uret(siparis)
     messages.success(request, f"{siparis.numara} hazır. Kesin tutar: {para_yaz(siparis.toplam)} · "

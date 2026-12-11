@@ -496,6 +496,11 @@ class Siparis(ZamanDamgali):
     @transaction.atomic
     def iptal_et(self, kullanici=None, sebep=""):
         """Siparişi iptal eder ve rezerve edilen stoğu geri verir."""
+        # Satır kilitlenip durum yeniden okunur: iptal düğmesine iki kez hızlı
+        # basılırsa iki istek de "iptal edilebilir" görüp stoğu iki kez geri
+        # vermesin. İkinci istek kilidi bekler, IPTAL görür ve reddedilir.
+        self.durum = (type(self).objects.select_for_update()
+                      .values_list("durum", flat=True).get(pk=self.pk))
         if self.durum in (self.Durum.TESLIM_EDILDI, self.Durum.IPTAL):
             raise ValidationError("Bu sipariş iptal edilemez.")
         if not self.degistirilebilir_mi:

@@ -206,6 +206,26 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
     kontrol("üye teslim edilen siparişi görür, teslim onayı sunulur",
             r.status_code == 200 and "teslim-onayi" in r.content.decode(), r.status_code)
 
+print("— çift iptal: ikinci istek stoğu bir daha geri vermez")
+from siparis.islemler import musteri_iptal
+from odeme.islemler import provizyon_al
+takvim.refresh_from_db()
+gun2 = siradaki_teslimler(hm)[0]
+s2, _ = Sepet.objects.get_or_create(uye=uye, magaza=m); s2.kalemler.all().delete()
+s2.adres = uye.varsayilan_adres; s2.teslim_takvimi = gun2; s2.save()
+s2.ekle(bal, 2)
+sip3 = s2.siparise_cevir(kullanici=uye); provizyon_al(sip3, kullanici=uye)
+ilk, bayat = Siparis.objects.get(pk=sip3.pk), Siparis.objects.get(pk=sip3.pk)   # iki istek, aynı anda okunmuş
+bal.refresh_from_db(); once_stok = bal.stok
+musteri_iptal(ilk, uye)
+try:
+    musteri_iptal(bayat, uye); ikinci = "geçti"
+except Exception as e:
+    ikinci = type(e).__name__
+bal.refresh_from_db()
+kontrol("ikinci iptal reddedilir, stok yalnız bir kez döner",
+        ikinci == "ValidationError" and bal.stok == once_stok + 2, (ikinci, once_stok, bal.stok))
+
 # Deneme veritabanını sonraki denemelere temiz bırak.
 takvim.kurye = None; takvim.save(update_fields=["kurye", "guncellendi"])
 
