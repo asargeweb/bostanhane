@@ -52,13 +52,16 @@ kurye2, _ = Kullanici.objects.get_or_create(
 kontrol("deneme kişileri hazır", all([uye, diger, paketleme, kurye, kurye2]))
 
 hm = uye.varsayilan_adres.hizmet_mahallesi
-gunler = siradaki_teslimler(hm)
-if not gunler:   # yerelde kesim servisi yok: en son günün kesimini ileri al
-    t = TeslimTakvimi.objects.filter(hizmet_mahallesi=hm).order_by("-tarih").first()
-    t.durum = TeslimTakvimi.Durum.ACIK
-    t.kesim_zamani = timezone.now() + timedelta(hours=6)
-    t.save(update_fields=["durum", "kesim_zamani", "guncellendi"])
+def acik_gunler():
     gunler = siradaki_teslimler(hm)
+    if not gunler:   # yerelde kesim servisi yok: en son günün kesimini ileri al
+        t = TeslimTakvimi.objects.filter(hizmet_mahallesi=hm).order_by("-tarih").first()
+        t.durum = TeslimTakvimi.Durum.ACIK
+        t.kesim_zamani = timezone.now() + timedelta(hours=6)
+        t.save(update_fields=["durum", "kesim_zamani", "guncellendi"])
+        gunler = siradaki_teslimler(hm)
+    return gunler
+gunler = acik_gunler()
 takvim = gunler[0]
 # Bu denemede kurye ataması temiz başlasın.
 takvim.kurye = None; takvim.save(update_fields=["kurye", "guncellendi"])
@@ -206,11 +209,27 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
     kontrol("üye teslim edilen siparişi görür, teslim onayı sunulur",
             r.status_code == 200 and "teslim-onayi" in r.content.decode(), r.status_code)
 
+print("— çift karar: aynı talebi aynı anda açan iki istek iadeyi iki kez göndermez")
+from django.core.exceptions import ValidationError
+from talep.islemler import karara_bagla, talep_ac
+from talep.models import Talep
+yon = (Kullanici.objects.filter(rol=Rol.MAGAZA_YONETICISI, magaza=m).first()
+       or Kullanici.objects.filter(is_superuser=True).first())
+t = talep_ac(sip, uye, Talep.Tur.KUSURLU, "Kavanoz kırık geldi.")
+ilk, bayat = Talep.objects.get(pk=t.pk), Talep.objects.get(pk=t.pk)
+karara_bagla(ilk, Talep.Durum.KISMI, yon, "Kısmi iade yaptık", iade_tutari=Decimal("100"))
+try:
+    karara_bagla(bayat, Talep.Durum.KISMI, yon, "Kısmi iade yaptık", iade_tutari=Decimal("100")); ikinci = "geçti"
+except ValidationError:
+    ikinci = "reddedildi"
+iadeler = OdemeIslemi.objects.filter(siparis=sip, tur=OdemeIslemi.Tur.IADE, durum="basarili").count()
+kontrol("ikinci karar reddedilir, tek iade", ikinci == "reddedildi" and iadeler == 1, (ikinci, iadeler))
+
 print("— çift iptal: ikinci istek stoğu bir daha geri vermez")
 from siparis.islemler import musteri_iptal
 from odeme.islemler import provizyon_al
 takvim.refresh_from_db()
-gun2 = siradaki_teslimler(hm)[0]
+gun2 = acik_gunler()[0]
 s2, _ = Sepet.objects.get_or_create(uye=uye, magaza=m); s2.kalemler.all().delete()
 s2.adres = uye.varsayilan_adres; s2.teslim_takvimi = gun2; s2.save()
 s2.ekle(bal, 2)

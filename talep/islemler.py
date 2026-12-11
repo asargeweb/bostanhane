@@ -89,24 +89,34 @@ def karara_bagla(talep, durum, kullanici, karar_notu, iade_tutari=None):
             raise ValidationError(
                 {"iade_tutari": f"En fazla {para_yaz(talep.en_fazla_iade)} iade edilebilir."})
 
-        onceki = talep.odeme_islemi
-        if onceki is not None and onceki.basarili_mi:
-            # Para zaten gitmiş; yalnızca kapanma adımı eksik kalmış.
-            islem, tutar = onceki, onceki.tutar
-        else:
-            islem = iade_et(talep.siparis, tutar, kullanici=kullanici,
-                            sebep=f"Talep #{talep.pk} · {talep.get_tur_display()}")
-            if islem.basarili_mi:
-                # Kapanma adımından ÖNCE bağla: araya bir hata girerse bile
-                # ikinci denemede çift iade yapılmasın.
-                talep.odeme_islemi = islem
-                talep.save(update_fields=["odeme_islemi", "guncellendi"])
+        # Talep satırı kilitli ve taze okunur: iki yönetici isteği (çift tıklama, iki
+        # sekme) talebi aynı anda açmışsa ikisi de elindeki eski nesnede "iade yok"
+        # görüp parayı iki kez göndermesin (12.12 gece turu, denemeyle görüldü).
+        # İkinci istek kilidi bekler, kapanmış talebi ya da bağlı iadeyi görür.
+        # Hata bloğun DIŞINDA fırlatılıyor: reddedilen iadenin defter satırı
+        # geri alınmasın (yukarıdaki "niye atomic değil" notu).
+        with transaction.atomic():
+            taze = Talep.objects.select_for_update().get(pk=talep.pk)
+            if taze.karara_baglandi_mi:
+                raise ValidationError("Bu talep zaten karara bağlanmış.")
+            onceki = taze.odeme_islemi
+            if onceki is not None and onceki.basarili_mi:
+                # Para zaten gitmiş; yalnızca kapanma adımı eksik kalmış.
+                islem, tutar = onceki, onceki.tutar
             else:
-                # Para gitmediyse talebi kapatmıyoruz; mağaza tekrar deneyebilsin.
-                # Başarısız işlem defterde kalıyor — neden gitmediği belli olsun.
-                raise ValidationError(
-                    f"İade yapılamadı: {islem.hata_mesaji or 'sağlayıcı reddetti'}. "
-                    f"Talep açık bırakıldı.")
+                islem = iade_et(talep.siparis, tutar, kullanici=kullanici,
+                                sebep=f"Talep #{talep.pk} · {talep.get_tur_display()}")
+                if islem.basarili_mi:
+                    # Kapanma adımından ÖNCE bağla: araya bir hata girerse bile
+                    # ikinci denemede çift iade yapılmasın.
+                    talep.odeme_islemi = islem
+                    talep.save(update_fields=["odeme_islemi", "guncellendi"])
+        if not islem.basarili_mi:
+            # Para gitmediyse talebi kapatmıyoruz; mağaza tekrar deneyebilsin.
+            # Başarısız işlem defterde kalıyor — neden gitmediği belli olsun.
+            raise ValidationError(
+                f"İade yapılamadı: {islem.hata_mesaji or 'sağlayıcı reddetti'}. "
+                f"Talep açık bırakıldı.")
 
     with transaction.atomic():
         talep.durum = durum
