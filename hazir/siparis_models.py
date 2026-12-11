@@ -626,6 +626,12 @@ class SiparisKalemi(ZamanDamgali):
         miktar = Decimal(str(miktar))
         if miktar < 0:
             raise ValidationError("Teslim miktarı eksi olamaz.")
+        # Para çekildikten sonra tartım değişirse sipariş tutarı değişir, karttan
+        # çekilen değişmez: müşteriye görünen tutar ile bankadaki tutar ayrışır.
+        # Fark varsa yönetici iade yapar (talep akışı); tartım burada kilitlenir.
+        if self.siparis.odeme_islemleri.filter(tur="cekim", durum="basarili").exists():
+            raise ValidationError("Bu siparişin parası çekildi; tartım artık değiştirilemez. "
+                                  "Fark varsa yöneticiye haber verin (iade).")
         onceki = self.teslim_miktari
         self.teslim_miktari = miktar
         self.durum = self.Durum.BULUNAMADI if miktar == 0 else self.Durum.HAZIR

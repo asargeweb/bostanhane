@@ -147,7 +147,9 @@ def toplama(request, numara):
     return render(request, "depo/toplama.html", {
         "siparis": siparis,
         "kalemler": kalemler,
-        "duzenlenebilir": siparis.durum in TOPLANABILIR,
+        # Para çekildiyse tartım kilitli (bkz. SiparisKalemi.tartim_gir).
+        "duzenlenebilir": siparis.durum in TOPLANABILIR and not siparis.odeme_islemleri.filter(
+            tur="cekim", durum="basarili").exists(),
         "kalan": sum(1 for k in kalemler if k.teslim_miktari is None),
     })
 
