@@ -6,11 +6,17 @@ hepsi `authenticate()` üzerinden geçtiği için sınır kimlik doğrulama arka
 tek yerde, üç kapıyı birden tutar.
 
 Kurallar:
-- Numara başına 15 dakikada 5 başarısız deneme; sonra pencere bitene kadar
-  bekletme. Kalıcı kilit yok: kötü niyetli biri başkasının numarasını yazarak
-  müşteriyi kalıcı olarak kilitleyemesin.
+- Aynı numaraya aynı IP'den 15 dakikada 5 deneme; sonra pencere bitene kadar
+  bekletme. Engel numara+IP çiftinde: kötü niyetli biri başkasının numarasına
+  yanlış şifre yazarak müşteriyi kendi bağlantısından kilitleyemesin (güvenlik
+  incelemesi, 12.12). Kalıcı kilit yok.
+- Numara başına, IP'den bağımsız, 15 dakikada 50 deneme: çok adresten dağıtık
+  tahmin. Bu eşik yüksek tutuldu; aşılırsa günlüğe ayrıca yazılır.
 - IP başına dakikada 20 deneme (başarılı ya da başarısız).
-- Başarılı giriş numaranın sayacını sıfırlar.
+- Deneme şifreye bakılmadan ÖNCE sayılır ve sınır artırılan değere göre
+  denetlenir: şifre denetimi ~0,3 sn sürer, sonradan sayılsaydı aynı anda gelen
+  istekler sınırı aşardı. Kalan yarış penceresi önbellek okuma-yazma arası (ms).
+- Başarılı giriş numaranın sayaçlarını sıfırlar.
 - Sayaç kayıtlı olmayan numaralarda da tutulur ve mesaj geneldir: "bu numara
   kayıtlı mı" sorusunun cevabı sızmasın.
 
@@ -37,7 +43,8 @@ from .models import telefon_duzelt
 
 log = logging.getLogger("bostanhane.guvenlik")
 
-NUMARA_SINIRI, NUMARA_PENCERESI = 5, 15 * 60
+NUMARA_SINIRI, NUMARA_PENCERESI = 5, 15 * 60      # numara + IP çifti
+GENEL_NUMARA_SINIRI = 50                           # numara, IP'den bağımsız
 IP_SINIRI, IP_PENCERESI = 20, 60
 SINIR_METNI = "Çok fazla giriş denemesi yapıldı. Lütfen 15 dakika sonra tekrar deneyin."
 
@@ -96,40 +103,57 @@ def _sayi(anahtar):
 
 
 def _artir(anahtar, pencere):
-    """Sayacı bir artırır. Pencere ilk denemede başlar ve uzamaz (incr süreyi sıfırlardı)."""
+    """Sayacı bir artırır, yeni değeri döner. Pencere ilk denemede başlar, uzamaz."""
     simdi = time.time()
     kayit = _onbellek().get(anahtar)
     if not kayit or kayit[1] <= simdi:
         kayit = (0, simdi + pencere)
     kayit = (kayit[0] + 1, kayit[1])
     _onbellek().set(anahtar, kayit, timeout=max(1, int(kayit[1] - simdi) + 1))
+    return kayit[0]
 
 
 def _numara(telefon):
     return telefon_duzelt(telefon) or str(telefon or "")[:40]
 
 
+def _anahtarlar(request, telefon):
+    """(çift, genel numara, ip ya da None) sayaç anahtarları."""
+    numara, ip = _numara(telefon), istemci_ip(request)
+    return (_anahtar("cift", f"{numara}|{ip}"), _anahtar("numara", numara),
+            _anahtar("ip", ip) if _ip_sinirina_tabi(ip) else None)
+
+
 def sinirda_mi(request, telefon):
-    """Bu deneme yapılmadan durdurulmalı mı? (sayacı artırmaz)"""
+    """Bu deneme yapılmadan durdurulmalı mı? Sayacı artırmaz (formun mesajı için)."""
     def bak():
-        if _sayi(_anahtar("numara", _numara(telefon))) >= NUMARA_SINIRI:
-            return True
-        ip = istemci_ip(request)
-        return _ip_sinirina_tabi(ip) and _sayi(_anahtar("ip", ip)) >= IP_SINIRI
+        cift, genel, ip = _anahtarlar(request, telefon)
+        return (_sayi(cift) >= NUMARA_SINIRI or _sayi(genel) >= GENEL_NUMARA_SINIRI
+                or (ip is not None and _sayi(ip) >= IP_SINIRI))
     return _guvenli(bak, False)
 
 
-def deneme_yazildi(request, telefon, basarili):
-    def yaz():
-        ip = istemci_ip(request)
-        if _ip_sinirina_tabi(ip):
-            _artir(_anahtar("ip", ip), IP_PENCERESI)
-        numara = _anahtar("numara", _numara(telefon))
-        if basarili:
-            _onbellek().delete(numara)
-        else:
-            _artir(numara, NUMARA_PENCERESI)
-    _guvenli(yaz, None)
+def deneme_say(request, telefon):
+    """Denemeyi sayar (şifreye bakmadan önce). Sınır aşıldıysa True."""
+    def say():
+        cift, genel, ip = _anahtarlar(request, telefon)
+        asildi = False
+        if ip is not None and _artir(ip, IP_PENCERESI) > IP_SINIRI:
+            asildi = True
+        if _artir(cift, NUMARA_PENCERESI) > NUMARA_SINIRI:
+            asildi = True
+        if _artir(genel, NUMARA_PENCERESI) > GENEL_NUMARA_SINIRI:
+            log.warning("Bir numaraya çok adresten giriş denemesi (genel sınır aşıldı)")
+            asildi = True
+        return asildi
+    return _guvenli(say, False)
+
+
+def basarili_giris(request, telefon):
+    def sifirla():
+        cift, genel, _ip = _anahtarlar(request, telefon)
+        _onbellek().delete_many([cift, genel])
+    _guvenli(sifirla, None)
 
 
 class SinirliGirisArkaUcu(ModelBackend):
@@ -140,10 +164,11 @@ class SinirliGirisArkaUcu(ModelBackend):
             username = kwargs.get("telefon")
         if username is None or password is None:
             return None
-        if sinirda_mi(request, username):
-            log.warning("Giriş sınırı aşıldı (IP %s)", istemci_ip(request) or "-")
+        if deneme_say(request, username):
+            log.warning("Giriş sınırı aşıldı")
             # PermissionDenied: Django öteki arka uçlara geçmeden None döner.
             raise PermissionDenied(SINIR_METNI)
         kullanici = super().authenticate(request, username=username, password=password, **kwargs)
-        deneme_yazildi(request, username, basarili=kullanici is not None)
+        if kullanici is not None:
+            basarili_giris(request, username)
         return kullanici

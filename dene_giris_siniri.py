@@ -55,26 +55,47 @@ def api(telefon, sifre, ip):
                   content_type="application/json", HTTP_HOST="localhost")
 
 with override_settings(ALLOWED_HOSTS=["localhost"]):
-    print("— web: numara başına 5 başarısız deneme")
+    print("— web: aynı numaraya aynı IP'den 5 deneme")
     ip = yeni_ip()
     for i in range(5):
         r, girdi = web(uye.telefon, "yanlis-sifre", ip)
     metin = r.content.decode()
     kontrol("5. yanlış denemede hâlâ 'şifre hatalı'", "hatalı" in metin and giris_siniri.SINIR_METNI not in metin)
-    r, girdi = web(uye.telefon, SIFRE, yeni_ip())
-    kontrol("6. denemede doğru şifre de beklemeye takılır (başka IP'den bile)",
+    r, girdi = web(uye.telefon, SIFRE, ip)
+    kontrol("6. denemede aynı IP'den doğru şifre de beklemeye takılır",
             not girdi and giris_siniri.SINIR_METNI in r.content.decode(), r.status_code)
-    r, girdi = web(uye2.telefon, SIFRE, ip)
-    kontrol("başka numara etkilenmez", girdi)
-    r, girdi = web("0555 000 77 11", SIFRE, yeni_ip())
+    r, girdi = web("0555 000 77 11", SIFRE, ip)
     kontrol("numaranın yazım biçimi sınırı aşmaz (0555 000 77 11)", not girdi)
+    r, girdi = web(uye2.telefon, SIFRE, ip)
+    kontrol("aynı IP'den başka numara etkilenmez", girdi)
+    r, girdi = web(uye.telefon, SIFRE, yeni_ip())
+    kontrol("saldırgan müşteriyi kilitleyemez: müşteri kendi bağlantısından girer", girdi)
 
     print("— pencere bitince yeniden denenebilir (kalıcı kilit yok)")
-    anahtar = giris_siniri._anahtar("numara", uye.telefon)
-    sayi, _bitis = caches["giris"].get(anahtar)
-    caches["giris"].set(anahtar, (sayi, time.time() - 1))
+    ip = yeni_ip()
+    for i in range(6): web(uye.telefon, "yanlis", ip)
+    istek = type("R", (), {"META": {"REMOTE_ADDR": "127.0.0.1", "HTTP_X_FORWARDED_FOR": ip}})()
+    for anahtar in giris_siniri._anahtarlar(istek, uye.telefon):
+        kayit = caches["giris"].get(anahtar)
+        if kayit: caches["giris"].set(anahtar, (kayit[0], time.time() - 1))
+    r, girdi = web(uye.telefon, SIFRE, ip)
+    kontrol("süre dolunca aynı IP'den doğru şifreyle girilir", girdi, r.status_code)
+
+    print("— numaraya çok adresten deneme: genel sınır (50)")
+    caches["giris"].clear()
+    for i in range(giris_siniri.GENEL_NUMARA_SINIRI):
+        web(uye.telefon, "yanlis", yeni_ip())
     r, girdi = web(uye.telefon, SIFRE, yeni_ip())
-    kontrol("süre dolunca doğru şifreyle girilir", girdi, r.status_code)
+    kontrol("50 farklı adresten denemeden sonra yeni adresten de durur",
+            not girdi and giris_siniri.SINIR_METNI in r.content.decode())
+    caches["giris"].clear()
+
+    print("— deneme şifreden önce sayılır")
+    ip = yeni_ip()
+    for i in range(5): giris_siniri.deneme_say(type("R", (), {"META": {"REMOTE_ADDR": "127.0.0.1", "HTTP_X_FORWARDED_FOR": ip}})(), uye.telefon)
+    r, girdi = web(uye.telefon, SIFRE, ip)
+    kontrol("sayaç 5'teyken (sonuçlanmamış istekler) 6. deneme reddedilir", not girdi)
+    caches["giris"].clear()
 
     print("— başarılı giriş sayacı sıfırlar")
     ip = yeni_ip()
