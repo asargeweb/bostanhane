@@ -245,6 +245,26 @@ bal.refresh_from_db()
 kontrol("ikinci iptal reddedilir, stok yalnız bir kez döner",
         ikinci == "ValidationError" and bal.stok == once_stok + 2, (ikinci, once_stok, bal.stok))
 
+print("— kesim ile iptal aynı anda: kesim iptali ezmez")
+from siparis.models import gunu_kes
+gun3 = acik_gunler()[0]
+s3, _ = Sepet.objects.get_or_create(uye=uye, magaza=m); s3.kalemler.all().delete()
+s3.adres = uye.varsayilan_adres; s3.teslim_takvimi = gun3; s3.save(); s3.ekle(bal, 2)
+sip4 = s3.siparise_cevir(kullanici=uye); provizyon_al(sip4, kullanici=uye)
+kesimin_listesi = list(gun3.siparisler.filter(durum=Siparis.Durum.ALINDI))   # kesim önce okudu
+musteri_iptal(Siparis.objects.get(pk=sip4.pk), uye)                          # sonra müşteri iptal etti
+ezildi = [x.kesildi_isaretle() for x in kesimin_listesi if x.pk == sip4.pk]
+sip4.refresh_from_db()
+kontrol("iptal edilen sipariş KESILDI'ye dönmez", sip4.durum == Siparis.Durum.IPTAL and ezildi == [False],
+        (sip4.durum, ezildi))
+bayat_gun = TeslimTakvimi.objects.get(pk=gun3.pk)
+gunu_kes(TeslimTakvimi.objects.get(pk=gun3.pk))
+try:
+    gunu_kes(bayat_gun); ikinci_kesim = "geçti"
+except Exception as e:
+    ikinci_kesim = type(e).__name__
+kontrol("aynı gün ikinci kez kesilemez (eski nesneyle bile)", ikinci_kesim == "ValidationError", ikinci_kesim)
+
 # Deneme veritabanını sonraki denemelere temiz bırak.
 takvim.kurye = None; takvim.save(update_fields=["kurye", "guncellendi"])
 

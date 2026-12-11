@@ -208,6 +208,13 @@ class Sepet(ZamanDamgali):
              başka müşteri aynı son kavanozu almasın
           4. Tutarlar hesaplanıp dondurulur
         """
+        # Teslim günü satırı kilitlenip taze okunur: yönetici günü elle keserken
+        # aynı anda verilen sipariş kesilmiş güne ALINDI olarak düşüp toplama
+        # listesinde hiç görünmeden kalmasın. Kesim de bu satırı günceller; biri
+        # ötekini bekler (12.12 gece turu).
+        if self.teslim_takvimi_id:
+            self.teslim_takvimi = (TeslimTakvimi.objects.select_for_update()
+                                   .get(pk=self.teslim_takvimi_id))
         uygun, sebep = self.siparise_hazir_mi()
         if not uygun:
             raise ValidationError(sebep)
@@ -516,10 +523,23 @@ class Siparis(ZamanDamgali):
         self.save(update_fields=["durum", "ic_not", "guncellendi"])
 
     def kesildi_isaretle(self):
-        if self.durum == self.Durum.ALINDI:
-            self.durum = self.Durum.KESILDI
-            self.kesildi_zamani = timezone.now()
-            self.save(update_fields=["durum", "kesildi_zamani", "guncellendi"])
+        """
+        ALINDI → KESILDI. Değiştiyse True.
+
+        Koşullu güncelleme: kesim siparişleri listeledikten sonra müşteri iptal
+        ettiyse, elimizdeki eski nesne hâlâ ALINDI der; düz `save()` iptali
+        KESILDI ile ezer ve blokesi çözülmüş sipariş depoya düşerdi (12.12).
+        """
+        if self.durum != self.Durum.ALINDI:
+            return False
+        simdi = timezone.now()
+        degisti = type(self).objects.filter(pk=self.pk, durum=self.Durum.ALINDI).update(
+            durum=self.Durum.KESILDI, kesildi_zamani=simdi, guncellendi=simdi)
+        if not degisti:
+            self.refresh_from_db(fields=["durum", "kesildi_zamani", "guncellendi"])
+            return False
+        self.durum, self.kesildi_zamani, self.guncellendi = self.Durum.KESILDI, simdi, simdi
+        return True
 
     def teslim_edildi_isaretle(self):
         self.durum = self.Durum.TESLIM_EDILDI
@@ -754,6 +774,10 @@ def gunu_kes(teslim_takvimi):
     Kesim saatinde kendiliğinden çalışacak (zamanlanmış görev), ama mağaza
     yöneticisi panelden erken de kesebilir — kapasite dolduğunda işe yarar.
     """
+    # Satır kilitli okunur: zamanlanmış kesim ile depodaki "günü kes" aynı anda
+    # çalışırsa ikisi de günü açık görüp müşteriye iki kez "gün kesildi" yazmasın.
+    teslim_takvimi.durum = (TeslimTakvimi.objects.select_for_update()
+                            .values_list("durum", flat=True).get(pk=teslim_takvimi.pk))
     if teslim_takvimi.durum != TeslimTakvimi.Durum.ACIK:
         raise ValidationError("Bu gün zaten kesilmiş ya da kapalı.")
     teslim_takvimi.durum = TeslimTakvimi.Durum.KESILDI
@@ -768,7 +792,8 @@ def gunu_kes(teslim_takvimi):
     siparisler = teslim_takvimi.siparisler.filter(durum=Siparis.Durum.ALINDI)
     adet = 0
     for siparis in siparisler:
-        siparis.kesildi_isaretle()
-        transaction.on_commit(lambda s=siparis: gun_kesildi_bildir(s))
-        adet += 1
+        # Bu arada iptal edildiyse atlanır: ne kesilir ne de mesaj gider.
+        if siparis.kesildi_isaretle():
+            transaction.on_commit(lambda s=siparis: gun_kesildi_bildir(s))
+            adet += 1
     return adet
