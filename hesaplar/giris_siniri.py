@@ -53,34 +53,53 @@ SINIR_METNI = "Çok fazla giriş denemesi yapıldı. Lütfen 15 dakika sonra tek
 # adresini tek değer olarak yazıyor (SUNUCU, 12.12). Konteyner Docker köprü
 # ağında olduğu için REMOTE_ADDR 127.0.0.1 değil, ağ geçidi (172.x) — ilk sürüm
 # yalnız 127.0.0.1'e baktığından canlıda bütün müşteriler tek IP görünüyordu.
-# Kural: REMOTE_ADDR özel ağda ya da yerelse (127/8, ::1, 10/8, 172.16/12,
-# 192.168/16) istek vekilden gelmiştir, başlığa bakılır. Genel adresten doğrudan
-# gelen birinin uydurduğu başlık yok sayılır.
-def _ozel_mi(adres):
+#
+# Kural: REMOTE_ADDR vekil ağlarından biriyse istek vekilden gelmiştir, başlığa
+# bakılır; genel adresten doğrudan gelen birinin uydurduğu başlık yok sayılır.
+# Varsayılan ağlar geniş (özel ağlar + yerel): ağ geçidi adresi Docker ağı yeniden
+# kurulunca değişebilir, dar ayar sınırı yine "herkes tek IP"ye çevirirdi. Uygulama
+# portu sunucuda yalnız 127.0.0.1'e açık (SUNUCU), dışarıdan özel adresle gelinemez.
+# Daraltmak için ayar: GIRIS_VEKIL_AGLARI = ["172.18.0.0/16"].
+VARSAYILAN_VEKIL_AGLARI = ["127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12",
+                           "192.168.0.0/16", "fc00::/7"]
+
+
+def _ip(adres):
     try:
-        ip = ipaddress.ip_address(adres)
+        return ipaddress.ip_address((adres or "").strip())
     except ValueError:
+        return None
+
+
+def _vekil_mi(adres):
+    ip = _ip(adres)
+    if ip is None:
         return False
-    return ip.is_private or ip.is_loopback
+    aglar = getattr(settings, "GIRIS_VEKIL_AGLARI", VARSAYILAN_VEKIL_AGLARI)
+    return any(ip in ipaddress.ip_network(ag) for ag in aglar)
 
 
-def _ip_sinirina_tabi(ip):
+def _istemci(request):
     """
-    Başlıksız iç adres (vekil, konteyner ağı) IP sınırına girmez: canlıda her
-    müşteri isteği Caddy'den X-Forwarded-For ile gelir; başlıksız iç adres ancak
-    sunucunun içinden gelir (deneme, komut). Numara sınırları onlarda da geçerli.
+    (adres, ip_sinirina_tabi). IP sınırından yalnız vekilden BAŞLIKSIZ gelen istek
+    muaf: canlıda her müşteri isteği Caddy'den başlıkla gelir, başlıksız iç istek
+    ancak sunucunun içinden gelir (deneme, komut). Başlıktaki değer özel adres
+    olsa bile sınıra tabidir; IP gibi okunmuyorsa başlık yok sayılır, vekilin
+    adresiyle sayılır (Caddy bozuk değer yazmaz; yazıldıysa biri oynamıştır).
     """
-    return bool(ip) and not _ozel_mi(ip)
+    adres = (request.META.get("REMOTE_ADDR") or "") if request is not None else ""
+    if not _vekil_mi(adres):
+        return adres, bool(adres)
+    ileten = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    if not ileten.strip():
+        return adres, False
+    # Birden çok değer gelirse en sağdaki, vekilin kendi yazdığıdır.
+    son = ileten.split(",")[-1].strip()
+    return (str(_ip(son)), True) if _ip(son) else (adres, True)
 
 
 def istemci_ip(request):
-    adres = (request.META.get("REMOTE_ADDR") or "") if request is not None else ""
-    if _ozel_mi(adres):
-        ileten = request.META.get("HTTP_X_FORWARDED_FOR", "")
-        if ileten:
-            # Birden çok değer gelirse en sağdaki, vekilin kendi yazdığıdır.
-            return ileten.split(",")[-1].strip() or adres
-    return adres
+    return _istemci(request)[0]
 
 
 def _anahtar(tur, deger):
@@ -128,9 +147,9 @@ def _numara(telefon):
 
 def _anahtarlar(request, telefon):
     """(çift, genel numara, ip ya da None) sayaç anahtarları."""
-    numara, ip = _numara(telefon), istemci_ip(request)
+    numara, (ip, tabi) = _numara(telefon), _istemci(request)
     return (_anahtar("cift", f"{numara}|{ip}"), _anahtar("numara", numara),
-            _anahtar("ip", ip) if _ip_sinirina_tabi(ip) else None)
+            _anahtar("ip", ip) if tabi else None)
 
 
 def sinirda_mi(request, telefon):

@@ -193,6 +193,25 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
     ip = yeni_ip()
     for i in range(20): web(f"55502{i:05d}", "yanlis", ip)
 
+    print("— başlık değeri özel adres ya da bozuksa muafiyet yok")
+    R = lambda uzak, xff=None: type("R", (), {"META": {"REMOTE_ADDR": uzak, **({"HTTP_X_FORWARDED_FOR": xff} if xff is not None else {})}})()
+    kontrol("vekilden başlıksız: muaf", giris_siniri._istemci(R(VEKIL)) == (VEKIL, False))
+    kontrol("vekilden özel adresli başlık: sınıra tabi", giris_siniri._istemci(R(VEKIL, "192.168.1.5")) == ("192.168.1.5", True))
+    kontrol("vekilden bozuk başlık: vekil adresiyle sınıra tabi", giris_siniri._istemci(R(VEKIL, "x' OR 1=1")) == (VEKIL, True))
+    kontrol("genel adresten doğrudan: başlık yok sayılır, tabi", giris_siniri._istemci(R("45.67.88.9", "1.2.3.4")) == ("45.67.88.9", True))
+    caches["giris"].clear()
+    c = Client(REMOTE_ADDR=VEKIL, HTTP_X_FORWARDED_FOR="192.168.1.5")
+    for i in range(20): c.post("/giris/", {"telefon": f"55503{i:05d}", "sifre": "yanlis"}, HTTP_HOST="localhost")
+    c.post("/giris/", {"telefon": uye2.telefon, "sifre": SIFRE}, HTTP_HOST="localhost")
+    kontrol("özel adresli başlıkla 21. deneme durur", "_auth_user_id" not in c.session)
+    with override_settings(GIRIS_VEKIL_AGLARI=["172.18.0.0/16"]):
+        kontrol("ayarla daraltılınca 10.0.0.5 vekil sayılmaz",
+                giris_siniri.istemci_ip(R("10.0.0.5", "45.67.88.1")) == "10.0.0.5")
+        kontrol("daraltılmış ayarda 172.18.0.1 vekil", giris_siniri.istemci_ip(R(VEKIL, "45.67.88.1")) == "45.67.88.1")
+    caches["giris"].clear()
+    ip = yeni_ip()
+    for i in range(20): web(f"55502{i:05d}", "yanlis", ip)
+
     print("— KVKK: önbellek tablosunda numara ve IP açık yazılmaz")
     with connection.cursor() as imlec:
         imlec.execute("SELECT cache_key FROM bostanhane_giris_sayaci")
