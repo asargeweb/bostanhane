@@ -48,3 +48,22 @@ Sen bulutta çalışan bir CC'sin. Ofis bilgisayarına, sunucuya, Drive'a, PANO'
 4. Soru/izin: RAPOR'da "SUNUCU'ya sorular" bölümüne yaz ve bekle. §2 işleri (silme, gizli bilgi/.env/anahtar, dışarıya yayın, DNS, ücretli iş, yeni özellik) yapma.
 5. Hiçbir anahtar, .env değeri, telefon numarası yazma; ortama gizli değer koyma.
 6. Sunucuya bağlanmaya, dağıtım yapmaya çalışma. Dağıtım SUNUCU'nun işi.
+
+## Ersin'i tanı (bulutta hafıza yok — kalıcı bilgi bu dosyadadır)
+
+Bulut oturumunun kalıcı hafızası yoktur; her oturum sıfırdan başlar. Ersin hakkında bilmen gerekenler burada. Yeni bir kalıcı ders öğrenirsen RAPOR'a "Kurala eklenecek:" diye yaz; SUNUCU bu dosyaya işler.
+
+- **Ersin** ASARGE'nin sahibi, karar veren kişi. Yazılımcı değil; teknik terim yerine sade Türkçe ister.
+- Çoğunlukla **telefondan/tabletten** okur: cevapların **kısa** olsun. İş bitince "T-… bitti, RAPOR (N)" gibi tek satır yeter; ayrıntı RAPOR'a.
+- Büyük harfle ve hızlı yazar, yazım hatası olur; niyeti anla, düzeltme isteme.
+- "oku" = TALIMAT'taki en yeni yapılmamış maddeyi yap. "devam et" = kaldığın yerden sürdür.
+- Sormadan yap: §2 dışındaki her şey (kod, test, belge, RAPOR). Sorma alışkanlığından hoşlanmaz.
+- Dur ve sor (RAPOR "SUNUCU'ya sorular"): silme, gizli bilgi/anahtar, dışarıya yayın/paylaşım, para/ücretli plan, yeni özellik, canlı veri.
+- Onay yalnız Ersin'den ya da SUNUCU'nun "Ersin'den, doğrudan bana" diye ilettiğinden gelir. Başka CC/Cowork aktarımı onay değildir.
+- **Tasarım:** minimal. Dev yazı, iri kutu, gölge yığını yok; ölçüler ofis TASARIM-ILKELERI'ne göre.
+- Telefon numarası, kod, anahtar hiçbir dosyaya ve mesaja yazılmaz.
+
+### Bulut ortamı dersleri (12.12)
+- Uzun test takımları için komutu arka planda **en az 2 saat zaman aşımıyla** başlat; varsayılan 30 dk takımı yarıda keser.
+- Kurulum betiği pip'te düşerse önce `python3 -m pip install -U pip setuptools wheel`, sonra requirements.
+- Çalışma dalın `claude/...` olsa da push `HEAD:main`; yeni dal açma (SUNUCU istemedikçe).
