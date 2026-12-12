@@ -67,3 +67,6 @@ Bulut oturumunun kalıcı hafızası yoktur; her oturum sıfırdan başlar. Ersi
 - Uzun test takımları için komutu arka planda **en az 2 saat zaman aşımıyla** başlat; varsayılan 30 dk takımı yarıda keser.
 - Kurulum betiği pip'te düşerse önce `python3 -m pip install -U pip setuptools wheel`, sonra requirements.
 - Çalışma dalın `claude/...` olsa da push `HEAD:main`; yeni dal açma (SUNUCU istemedikçe).
+
+## "oku" = ÖNCE git pull (Ersin, 12.12)
+"oku" ya da "devam et" denince ilk iş `git pull --rebase origin main`. Talimatı SUNUCU köprüsü GitHub'a yazar; çekmeden okursan eski talimatı görürsün. Sonra RAPOR'da karşılığı olmayan maddeleri eskiden yeniye yap; her iş bitince RAPOR + push.
