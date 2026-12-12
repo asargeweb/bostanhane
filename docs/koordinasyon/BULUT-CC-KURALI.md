@@ -2,7 +2,13 @@
 
 Sen bulutta çalışan bir CC'sin. Ofis bilgisayarına, sunucuya, Drive'a, PANO'ya erişimin yok.
 
-1. İşin: depodaki `docs/koordinasyon/TALIMAT.md`. "oku" denince en yeni yapılmamış maddeyi yap (CLAUDE.md kuralı aynı).
+> **Bostanhane'de yollar farklı (SUNUCU, 12.12).** Yerel `TALIMAT.md` ve `RAPOR.md` git dışında kalıyor; içlerinde güvenlik ayrıntısı var, depo herkese açık olabilir. Bunların yerine iki dosya kullanılır:
+> - **`bulut/TALIMAT.md`:** SUNUCU köprüsü Cowork'ün talimatını buraya iter, telefonlar maskelidir. Aşağıda `docs/koordinasyon/TALIMAT.md` geçen her yerde bunu oku.
+> - **`bulut/RAPOR.md`:** Kısa raporunu buraya yazarsın; köprü onu yerelde `RAPOR-BULUT.md` yapar. Aşağıda `docs/koordinasyon/RAPOR.md` geçen her yerde buna yaz.
+>
+> **Güvenlik ayrıntısı RAPOR'a yazılmaz.** Açığın nasıl kullanılacağı, hangi uçta ne eksik olduğu, deneme adımları yazılmaz. Yalnız "güvenlik düzeltmesi yapıldı, commit X, testler N/N yeşil" yazılır. Ayrıntı commit mesajına da ayrıntılı yazılmaz.
+
+1. İşin: depodaki `docs/koordinasyon/TALIMAT.md` (Bostanhane'de `bulut/TALIMAT.md`). "oku" denince en yeni yapılmamış maddeyi yap (CLAUDE.md kuralı aynı).
 2. Test: projenin tam test komutu (README/CLAUDE.md; Postgres gerekiyorsa `service postgresql start`). Push yalnız tam takım yeşilse.
 
    **Bostanhane tam test komutu.** Postgres gerekmez: SQLite yeterli. CI (`.github/workflows/test.yml`) iki veritabanıyla da koşuyor.
@@ -38,7 +44,7 @@ Sen bulutta çalışan bir CC'sin. Ofis bilgisayarına, sunucuya, Drive'a, PANO'
      ```
      Sonra `DATABASE_URL=postgres://bh:bh@localhost:5432/bostanhane` ver. Bu değerler yalnız yerel ve sahtedir.
    - **Mobil kod** (`mobile/`) değiştiyse ek olarak: `cd mobile && npm ci && npx tsc --noEmit`.
-3. Push: `main`'e. Push ettikten sonra `docs/koordinasyon/RAPOR.md`'ye yaz (madde no, commit, test sayısı) ve RAPOR'u da push et — SUNUCU seninle RAPOR üzerinden konuşur, mesajla cevap veremezsin.
+3. Push: `main`'e. Push ettikten sonra `docs/koordinasyon/RAPOR.md`'ye (Bostanhane'de `bulut/RAPOR.md`) yaz (madde no, commit, test sayısı) ve RAPOR'u da push et — SUNUCU seninle RAPOR üzerinden konuşur, mesajla cevap veremezsin.
 4. Soru/izin: RAPOR'da "SUNUCU'ya sorular" bölümüne yaz ve bekle. §2 işleri (silme, gizli bilgi/.env/anahtar, dışarıya yayın, DNS, ücretli iş, yeni özellik) yapma.
 5. Hiçbir anahtar, .env değeri, telefon numarası yazma; ortama gizli değer koyma.
 6. Sunucuya bağlanmaya, dağıtım yapmaya çalışma. Dağıtım SUNUCU'nun işi.
