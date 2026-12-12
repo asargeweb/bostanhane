@@ -26,6 +26,7 @@ from core.araclar import kimlik_oku
 from core.models import Il, Ilce, Mahalle, SatisAyarlari
 from django.contrib.auth.forms import PasswordChangeForm
 
+from hesaplar import giris_siniri
 from hesaplar.forms import GirisFormu, KayitFormu, MahallemeGelinFormu
 from hesaplar.islemler import (adres_kapat, adres_kaydet, bilgileri_guncelle, hesap_kapat, adres_sonuc_metni,
                                adres_varsayilan_yap, mahalle_talebi_kaydet)
@@ -165,6 +166,8 @@ def kayit(request):
     KVKK aydınlatması ve kullanım koşulları iki ayrı onay; ikisi de zorunlu.
     """
     veri = request.data
+    if giris_siniri.kayit_denemesi(request, veri.get("telefon", "")):
+        return hata(giris_siniri.GENEL_SINIR_METNI, status.HTTP_429_TOO_MANY_REQUESTS)
     sifre = veri.get("sifre", "")
     form = KayitFormu(data={
         "telefon": veri.get("telefon", ""),
@@ -179,6 +182,7 @@ def kayit(request):
         return form_hatasi(form, {"sifre1": "sifre", "sifre2": "sifre",
                                   "kvkk": "kvkk_onayi", "kosullar": "kosullar_onayi"})
     kullanici = form.kaydet()
+    giris_siniri.kayit_basarili(request)
     token, _ = Token.objects.get_or_create(user=kullanici)
     return Response({"token": token.key, "uye": cikti.uye_ciktisi(kullanici, adresler=True)},
                     status=status.HTTP_201_CREATED)
@@ -683,6 +687,8 @@ def mahalle_talebi(request):
     hesaplar/islemler.py'de; giriş yapmış üyenin talebi üyeye bağlanır.
     """
     veri = request.data
+    if giris_siniri.talep_sinirda_mi(request):
+        return hata(giris_siniri.GENEL_SINIR_METNI, status.HTTP_429_TOO_MANY_REQUESTS)
     form = MahallemeGelinFormu(data={
         "il": veri.get("il", ""), "ilce": veri.get("ilce", ""),
         "mahalle": veri.get("mahalle", "") or "", "mahalle_adi": veri.get("mahalle_adi", ""),
@@ -694,5 +700,6 @@ def mahalle_talebi(request):
     # Girişsiz istekte request.user None (DRF ayarı: UNAUTHENTICATED_USER yok).
     uye = request.user if getattr(request.user, "is_authenticated", False) else None
     sonuc, mesaj = mahalle_talebi_kaydet(form.cleaned_data, uye=uye, kaynak="mobil uygulama")
+    giris_siniri.talep_kaydedildi(request)
     return Response({"sonuc": sonuc, "mesaj": mesaj},
                     status=status.HTTP_201_CREATED if sonuc == "alindi" else status.HTTP_200_OK)

@@ -49,6 +49,16 @@ GENEL_NUMARA_SINIRI = 50                           # numara, IP'den bağımsız
 IP_SINIRI, IP_PENCERESI = 20, 60
 SINIR_METNI = "Çok fazla giriş denemesi yapıldı. Lütfen 15 dakika sonra tekrar deneyin."
 
+# Uygulamanın girişsiz kayıt ve mahalle talebi uçları (12.12, SUNUCU onayı). Web'deki
+# formlarda Turnstile var, uygulamada yok: betik sınırsız üye açıyor, kayıt cevabıyla
+# numara tarıyordu. Mobil operatörler çok müşteriyi tek IP'den çıkardığı (CGNAT) için
+# IP sınırları geniş; numara taramasını asıl numara sınırı keser.
+KAYIT_IP_DENEME = (10, 60)               # IP başına dakikada 10 deneme
+KAYIT_IP_BASARI = (10, 60 * 60)          # IP başına saatte 10 başarılı kayıt
+KAYIT_NUMARA_DENEME = (5, 15 * 60)       # numara başına 15 dakikada 5 deneme
+TALEP_IP = (10, 60 * 60)                 # IP başına saatte 10 mahalle talebi
+GENEL_SINIR_METNI = "Çok fazla deneme yapıldı. Lütfen biraz sonra tekrar deneyin."
+
 # Caddy önde. Caddy dışarıdan gelen X-Forwarded-For'a güvenmiyor, gerçek istemci
 # adresini tek değer olarak yazıyor (SUNUCU, 12.12). Konteyner Docker köprü
 # ağında olduğu için REMOTE_ADDR 127.0.0.1 değil, ağ geçidi (172.x) — ilk sürüm
@@ -185,6 +195,49 @@ def basarili_giris(request, telefon):
         cift, genel, _ip = _anahtarlar(request, telefon)
         _onbellek().delete_many([cift, genel])
     _guvenli(sifirla, None)
+
+
+def kayit_denemesi(request, telefon):
+    """
+    Kayıt denemesini sayar; sınır aşıldıysa True. Engellenen istek sonraki sayaçlara
+    dokunmaz. IP sınırları vekilden başlıksız gelen (sunucu içi) isteğe uygulanmaz.
+    """
+    ip, tabi = _istemci(request)
+    numara = telefon_duzelt(telefon) or str(telefon or "").strip()[:40]
+
+    def say():
+        if tabi and _sayi(_anahtar("kayit_basari", ip)) >= KAYIT_IP_BASARI[0]:
+            return True
+        if tabi and _artir(_anahtar("kayit_ip", ip), KAYIT_IP_DENEME[1]) > KAYIT_IP_DENEME[0]:
+            return True
+        if numara and _artir(_anahtar("kayit_numara", numara),
+                             KAYIT_NUMARA_DENEME[1]) > KAYIT_NUMARA_DENEME[0]:
+            return True
+        return False
+    asildi = _guvenli(say, False)
+    if asildi:
+        log.warning("Kayıt sınırı aşıldı")
+    return asildi
+
+
+def kayit_basarili(request):
+    ip, tabi = _istemci(request)
+    if tabi:
+        _guvenli(lambda: _artir(_anahtar("kayit_basari", ip), KAYIT_IP_BASARI[1]), None)
+
+
+def talep_sinirda_mi(request):
+    ip, tabi = _istemci(request)
+    asildi = tabi and _guvenli(lambda: _sayi(_anahtar("talep_ip", ip)) >= TALEP_IP[0], False)
+    if asildi:
+        log.warning("Mahalle talebi sınırı aşıldı")
+    return asildi
+
+
+def talep_kaydedildi(request):
+    ip, tabi = _istemci(request)
+    if tabi:
+        _guvenli(lambda: _artir(_anahtar("talep_ip", ip), TALEP_IP[1]), None)
 
 
 class SinirliGirisArkaUcu(ModelBackend):

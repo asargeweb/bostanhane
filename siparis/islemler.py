@@ -127,8 +127,14 @@ def yola_cikti_yap(siparis):
 
 def teslim_edildi_yap(siparis):
     """Siparişi teslim edildi işaretler ve müşteriye haber verir. Geçiş yoksa False."""
-    if siparis.durum == Siparis.Durum.IPTAL:
-        return False
-    siparis.teslim_edildi_isaretle()
+    # Zaten teslim edilmiş sipariş yeniden işaretlenirse müşteriye ikinci SMS gidiyor,
+    # teslim zamanı ve onunla otomatik onay saati sıfırlanıyordu (12.12). Durum
+    # kilitli okunur: panelde iki kez dokunma da aynı sonucu vermesin.
+    with transaction.atomic():
+        siparis.durum = (Siparis.objects.select_for_update()
+                         .values_list("durum", flat=True).get(pk=siparis.pk))
+        if siparis.durum in (Siparis.Durum.IPTAL, Siparis.Durum.TESLIM_EDILDI):
+            return False
+        siparis.teslim_edildi_isaretle()
     teslim_edildi_bildir(siparis)
     return True

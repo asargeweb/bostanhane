@@ -196,11 +196,30 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
     r = k1.get(f"/kurye/teslim/{sip.numara}/", **H)
     kontrol("teslim sayfası açılır", r.status_code == 200 and sip.teslim_ad_soyad in r.content.decode(), r.status_code)
     kontrol("teslim GET ile kaydedilmez", k1.get(f"/kurye/teslim/{sip.numara}/teslim-et/", **H).status_code == 405)
+    bayat_teslim = Siparis.objects.get(pk=sip.pk)      # ikinci dokunuşun gördüğü eski hâl
     r = k1.post(f"/kurye/teslim/{sip.numara}/teslim-et/", **H)
     sip.refresh_from_db()
     kontrol("teslim edildi", sip.durum == Siparis.Durum.TESLIM_EDILDI and sip.teslim_zamani is not None, sip.durum)
     r = k1.post(f"/kurye/teslim/{sip.numara}/teslim-et/", follow=True, **H)
     kontrol("ikinci teslim reddedilir", "teslime açık değil" in r.content.decode())
+    from bildirim.models import Bildirim
+    from django.core.exceptions import ValidationError
+    from lojistik.islemler import teslim_kaydet
+    from siparis.islemler import teslim_edildi_yap
+    ilk_teslim = sip.teslim_zamani
+    try:
+        teslim_kaydet(bayat_teslim); ikinci = "geçti"
+    except ValidationError:
+        ikinci = "reddedildi"
+    sip.refresh_from_db()
+    kontrol("çift dokunuş (eski nesne): ikinci teslim reddedilir, teslim zamanı ezilmez",
+            ikinci == "reddedildi" and sip.teslim_zamani == ilk_teslim, (ikinci, sip.teslim_zamani, ilk_teslim))
+    kontrol("panel: teslim edilmiş sipariş yeniden işaretlenmez",
+            teslim_edildi_yap(Siparis.objects.get(pk=sip.pk)) is False)
+    sip.refresh_from_db()
+    kontrol("müşteriye tek 'teslim edildi' mesajı",
+            Bildirim.objects.filter(siparis=sip, tur=Bildirim.Tur.TESLIM_EDILDI).count() == 1,
+            Bildirim.objects.filter(siparis=sip, tur=Bildirim.Tur.TESLIM_EDILDI).count())
     r = k1.post(f"/kurye/teslim/{sip.numara}/ulasilamadi/", {"sebep": "kapi"}, **H)
     sip.refresh_from_db()
     kontrol("teslim edilmişe 'ulaşılamadı' yazılmaz", sip.durum == Siparis.Durum.TESLIM_EDILDI, sip.durum)

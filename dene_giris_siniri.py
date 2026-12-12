@@ -219,6 +219,58 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
     kontrol("tabloda sayaç var", "giris:" in anahtarlar)
     kontrol("anahtarlarda telefon ve IP yok", uye2.telefon not in anahtarlar and "45.67.89" not in anahtarlar)
 
+    print("— uygulama kayıt ucu: IP ve numara sınırı")
+    from rest_framework.test import APIClient
+    from core.models import IlgiKaydi, Mahalle
+    def api(ip):
+        return APIClient(REMOTE_ADDR=VEKIL, HTTP_X_FORWARDED_FOR=ip)
+    def kayit(c, tel, onay=True):
+        return c.post("/api/v1/kayit/", {"telefon": tel, "ad_soyad": "Sınır Denemesi", "sifre": SIFRE,
+                                         "kvkk_onayi": onay, "kosullar_onayi": onay},
+                      format="json", HTTP_HOST="localhost").status_code
+    caches["giris"].clear()
+    hedef = uye.telefon                       # kayıtlı numara: tarama senaryosu
+    kodlar = [kayit(api(yeni_ip()), hedef) for i in range(6)]
+    kontrol("numaraya 5 deneme 400 (kayıtlı), 6.sı farklı adresten de 429",
+            kodlar[:5] == [400] * 5 and kodlar[5] == 429, kodlar)
+    r = api(yeni_ip()).post("/api/v1/kayit/", {"telefon": hedef}, format="json", HTTP_HOST="localhost")
+    kontrol("429 mesajı genel (numaradan söz etmez)",
+            r.status_code == 429 and r.json()["hata"] == giris_siniri.GENEL_SINIR_METNI, r.content[:120])
+    caches["giris"].clear()
+    c = api(yeni_ip())
+    kodlar = [kayit(c, f"55509{i:05d}", onay=False) for i in range(11)]
+    kontrol("aynı IP dakikada 10 deneme, 11.si 429", kodlar[:10] == [400] * 10 and kodlar[10] == 429, kodlar)
+    caches["giris"].clear()
+    ip_k = yeni_ip(); c = api(ip_k)
+    yeniler = [f"55508{i:05d}" for i in range(11)]
+    Kullanici.objects.filter(telefon__in=yeniler).delete()
+    kodlar = []
+    for i, tel in enumerate(yeniler):
+        if i and i % 9 == 0:                  # dakikalık deneme sınırına takılmasın
+            caches["giris"].delete(giris_siniri._anahtar("kayit_ip", ip_k))
+        kodlar.append(kayit(c, tel))
+    kontrol("aynı IP saatte 10 başarılı kayıt, 11.si 429", kodlar[:10] == [201] * 10 and kodlar[10] == 429, kodlar)
+    kontrol("11. kayıt açılmadı", Kullanici.objects.filter(telefon__in=yeniler).count() == 10)
+    Kullanici.objects.filter(telefon__in=yeniler).delete()
+    kontrol("başka adresten kayıt sürer (CGNAT dışı müşteri)", kayit(api(yeni_ip()), yeniler[0]) == 201)
+    Kullanici.objects.filter(telefon__in=yeniler).delete()
+    kontrol("sunucu içi başlıksız istek IP sınırına girmez",
+            giris_siniri.kayit_denemesi(type("R", (), {"META": {"REMOTE_ADDR": VEKIL}})(), "") is False)
+
+    print("— uygulama mahalle talebi: IP başına saatte 10")
+    caches["giris"].clear()
+    disari = Mahalle.objects.exclude(hizmet_kayitlari__aktif=True).select_related("ilce").order_by("pk").first()
+    c = api(yeni_ip())
+    teller = [f"55507{i:05d}" for i in range(11)]
+    IlgiKaydi.objects.filter(telefon__in=teller).delete()
+    kodlar = [c.post("/api/v1/mahalle-talebi/", {"il": disari.ilce.il_id, "ilce": disari.ilce_id,
+                                                 "mahalle": disari.pk, "ad_soyad": "Talep Sınırı",
+                                                 "telefon": t, "kvkk_onayi": True},
+                     format="json", HTTP_HOST="localhost").status_code for t in teller]
+    kontrol("10 talep kabul, 11.si 429", all(k in (200, 201) for k in kodlar[:10]) and kodlar[10] == 429, kodlar)
+    IlgiKaydi.objects.filter(telefon__in=teller).delete()
+    caches["giris"].clear()
+
     print("— önbellek tablosu yoksa giriş kapanmaz")
     caches["giris"].clear()
     with override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},

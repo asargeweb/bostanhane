@@ -10,6 +10,7 @@ import math
 import secrets
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 
@@ -108,19 +109,25 @@ def teslim_kaydet(siparis, teslim_kodu=None):
     otomatik onay beklenir. Gelir ve tutarsa müşteri kapıda kodunu okutmuş demektir:
     teslim o anda kesinleşir (`onay_zamani` yazılır), otomatik onay ona dokunmaz.
     """
-    if siparis.durum not in TESLIM_EDILECEK:
-        raise ValidationError(f"Bu sipariş teslime açık değil ({siparis.get_durum_display()}).")
     kodla = teslim_kodu not in (None, "")
-    if kodla and not (siparis.teslim_kodu
-                      and secrets.compare_digest(str(teslim_kodu), siparis.teslim_kodu)):
-        # Tutmayan kodla teslim kaydedilmez: yanlış kapı ya da yanlış paket olabilir.
-        raise ValidationError("Teslim kodu bu siparişe ait değil.")
-    # Durum ve teslim zamanı birlikte modelde ayarlanıyor; otomatik onay süresi buna bağlı.
-    siparis.teslim_edildi_isaretle()
-    if kodla:
-        siparis.kodla_onaylandi = True
-        siparis.onay_zamani = siparis.teslim_zamani
-        siparis.save(update_fields=["kodla_onaylandi", "onay_zamani", "guncellendi"])
+    with transaction.atomic():
+        # Satır kilitli yeniden okunur: kurye "teslim edildi"ye iki kez hızlı dokunursa
+        # ikinci istek birincinin bitmesini bekler, durumu TESLIM_EDILDI görür; ikinci
+        # SMS gitmez, teslim zamanı (otomatik onay saati buna bağlı) ezilmez (12.12).
+        siparis.durum = (Siparis.objects.select_for_update()
+                         .values_list("durum", flat=True).get(pk=siparis.pk))
+        if siparis.durum not in TESLIM_EDILECEK:
+            raise ValidationError(f"Bu sipariş teslime açık değil ({siparis.get_durum_display()}).")
+        if kodla and not (siparis.teslim_kodu
+                          and secrets.compare_digest(str(teslim_kodu), siparis.teslim_kodu)):
+            # Tutmayan kodla teslim kaydedilmez: yanlış kapı ya da yanlış paket olabilir.
+            raise ValidationError("Teslim kodu bu siparişe ait değil.")
+        # Durum ve teslim zamanı birlikte modelde ayarlanıyor; otomatik onay süresi buna bağlı.
+        siparis.teslim_edildi_isaretle()
+        if kodla:
+            siparis.kodla_onaylandi = True
+            siparis.onay_zamani = siparis.teslim_zamani
+            siparis.save(update_fields=["kodla_onaylandi", "onay_zamani", "guncellendi"])
     teslim_edildi_bildir(siparis)
     return siparis
 
