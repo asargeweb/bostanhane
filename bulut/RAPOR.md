@@ -1,0 +1,11 @@
+# Bulut RAPOR
+
+## Bulut deneme 12.12
+
+- **Görev:** tam test takımını çalıştır (kod değişmedi, dal açılmadı).
+- **Sürüm:** main, 969e7d3.
+- **Sonuç:** TAM TAKIM YEŞİL — 16/16 betik "SONUÇ: hepsi geçti", 848 denetim satırı OK, kırık yok.
+- **Süre:** kurulum + 16 betik yaklaşık 126 sn (SQLite, Python 3.13).
+- **Kurulum sorunu:** yok. `pip install -r requirements.txt` sorunsuz; `check`, `makemigrations --check`, `migrate`, `roller_kur`, `ilk_yonetici`, `ilk_veri`, `ornek_hesaplar`, `urun_yukle`, `takvim_tazele` hepsi hatasız bitti.
+- **Not:** `bulut/` klasörü depoda yoktu; bu dosyayla oluştu. `bulut/TALIMAT.md` henüz yok.
+- Postgres ve `mobile/` (tsc) denenmedi; görev kapsamı dışıydı.
