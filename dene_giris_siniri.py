@@ -254,6 +254,19 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
     Kullanici.objects.filter(telefon__in=yeniler).delete()
     kontrol("başka adresten kayıt sürer (CGNAT dışı müşteri)", kayit(api(yeni_ip()), yeniler[0]) == 201)
     Kullanici.objects.filter(telefon__in=yeniler).delete()
+    caches["giris"].clear()
+    ip_y = yeni_ip(); R = type("R", (), {"META": {"REMOTE_ADDR": VEKIL, "HTTP_X_FORWARDED_FOR": ip_y}})()
+    for i in range(10):
+        giris_siniri.kayit_denemesi(R, f"55506{i:05d}")       # sonuçlanmamış 10 istek
+    kontrol("sonuçlanmamış 10 kayıt varken 11.si 429 (aynı anda gelenler sınırı aşamaz)",
+            kayit(api(ip_y), "5550600099") == 429)
+    caches["giris"].clear()
+    ip_y = yeni_ip(); c = api(ip_y)
+    for i in range(9): kayit(c, f"55506{i:05d}", onay=False)
+    caches["giris"].delete(giris_siniri._anahtar("kayit_ip", ip_y))
+    Kullanici.objects.filter(telefon="5550600098").delete()
+    kontrol("geçmeyen formlar başarılı kayıt hakkını yemez", kayit(c, "5550600098") == 201)
+    Kullanici.objects.filter(telefon="5550600098").delete()
     kontrol("sunucu içi başlıksız istek IP sınırına girmez",
             giris_siniri.kayit_denemesi(type("R", (), {"META": {"REMOTE_ADDR": VEKIL}})(), "") is False)
 
@@ -267,6 +280,11 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
                                                  "mahalle": disari.pk, "ad_soyad": "Talep Sınırı",
                                                  "telefon": t, "kvkk_onayi": True},
                      format="json", HTTP_HOST="localhost").status_code for t in teller]
+    ip_t = yeni_ip(); R = type("R", (), {"META": {"REMOTE_ADDR": VEKIL, "HTTP_X_FORWARDED_FOR": ip_t}})()
+    for i in range(10): giris_siniri.talep_denemesi(R)
+    kontrol("sonuçlanmamış 10 talep varken 11.si reddedilir", giris_siniri.talep_denemesi(R) is True)
+    kontrol("geçmeyen talep sayılmaz", (lambda: (giris_siniri.talep_geri_al(R),
+            giris_siniri.talep_denemesi(R))[1])() is False)
     kontrol("10 talep kabul, 11.si 429", all(k in (200, 201) for k in kodlar[:10]) and kodlar[10] == 429, kodlar)
     IlgiKaydi.objects.filter(telefon__in=teller).delete()
     caches["giris"].clear()

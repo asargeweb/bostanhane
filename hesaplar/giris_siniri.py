@@ -197,21 +197,39 @@ def basarili_giris(request, telefon):
     _guvenli(sifirla, None)
 
 
+def _azalt(anahtar):
+    """Geçici sayımı geri alır (iş başarısız oldu). Pencere değişmez."""
+    kayit = _onbellek().get(anahtar)
+    simdi = time.time()
+    if kayit and kayit[1] > simdi and kayit[0] > 0:
+        _onbellek().set(anahtar, (kayit[0] - 1, kayit[1]),
+                        timeout=max(1, int(kayit[1] - simdi) + 1))
+
+
 def kayit_denemesi(request, telefon):
     """
     Kayıt denemesini sayar; sınır aşıldıysa True. Engellenen istek sonraki sayaçlara
     dokunmaz. IP sınırları vekilden başlıksız gelen (sunucu içi) isteğe uygulanmaz.
+
+    Başarılı kayıt sayacı işten ÖNCE geçici olarak artırılır (güvenlik incelemesi,
+    12.12): önce bakıp sonra artırınca aynı anda gelen istekler saatlik sınırı
+    aşabiliyordu. Kayıt açılmazsa `kayit_basarisiz` sayımı geri alır.
     """
     ip, tabi = _istemci(request)
     numara = telefon_duzelt(telefon) or str(telefon or "").strip()[:40]
+    basari = _anahtar("kayit_basari", ip)
 
     def say():
-        if tabi and _sayi(_anahtar("kayit_basari", ip)) >= KAYIT_IP_BASARI[0]:
+        if tabi and _artir(basari, KAYIT_IP_BASARI[1]) > KAYIT_IP_BASARI[0]:
+            _azalt(basari)
             return True
         if tabi and _artir(_anahtar("kayit_ip", ip), KAYIT_IP_DENEME[1]) > KAYIT_IP_DENEME[0]:
+            _azalt(basari)
             return True
         if numara and _artir(_anahtar("kayit_numara", numara),
                              KAYIT_NUMARA_DENEME[1]) > KAYIT_NUMARA_DENEME[0]:
+            if tabi:
+                _azalt(basari)
             return True
         return False
     asildi = _guvenli(say, False)
@@ -220,24 +238,38 @@ def kayit_denemesi(request, telefon):
     return asildi
 
 
-def kayit_basarili(request):
+def kayit_basarisiz(request):
+    """Form geçmedi, hesap açılmadı: geçici başarılı kayıt sayımı geri alınır."""
     ip, tabi = _istemci(request)
     if tabi:
-        _guvenli(lambda: _artir(_anahtar("kayit_basari", ip), KAYIT_IP_BASARI[1]), None)
+        _guvenli(lambda: _azalt(_anahtar("kayit_basari", ip)), None)
 
 
-def talep_sinirda_mi(request):
+def talep_denemesi(request):
+    """
+    Mahalle talebini işten önce sayar; sınır aşıldıysa True (aynı anda gelen istekler
+    sınırı aşmasın). Talep kaydedilmezse `talep_geri_al` sayımı geri alır.
+    """
     ip, tabi = _istemci(request)
-    asildi = tabi and _guvenli(lambda: _sayi(_anahtar("talep_ip", ip)) >= TALEP_IP[0], False)
+    if not tabi:
+        return False
+    anahtar = _anahtar("talep_ip", ip)
+
+    def say():
+        if _artir(anahtar, TALEP_IP[1]) > TALEP_IP[0]:
+            _azalt(anahtar)
+            return True
+        return False
+    asildi = _guvenli(say, False)
     if asildi:
         log.warning("Mahalle talebi sınırı aşıldı")
     return asildi
 
 
-def talep_kaydedildi(request):
+def talep_geri_al(request):
     ip, tabi = _istemci(request)
     if tabi:
-        _guvenli(lambda: _artir(_anahtar("talep_ip", ip), TALEP_IP[1]), None)
+        _guvenli(lambda: _azalt(_anahtar("talep_ip", ip)), None)
 
 
 class SinirliGirisArkaUcu(ModelBackend):
