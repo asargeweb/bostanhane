@@ -18,7 +18,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from core import turnstile
-from core.araclar import para_yaz
+from core.araclar import kimlik_oku, para_yaz
 from core.models import IlgiKaydi, Ilce, Mahalle
 from odeme.models import siparis_ozeti
 from siparis.islemler import musteri_iptal
@@ -163,7 +163,7 @@ def adres_formu(request, pk=None):
         form = AdresFormu(instance=adres, uye=request.user,
                           initial={"ilce": request.GET.get("ilce")} if request.GET.get("ilce") else None)
     # Seçili ilçenin mahalle listesi yüklü değilse (Beyşehir dışı) adres yerine davet gösterilir.
-    ilce = form.fields["ilce"].queryset.filter(pk=form["ilce"].value() or 0).first()
+    ilce = form.fields["ilce"].queryset.filter(pk=kimlik_oku(form["ilce"].value()) or 0).first()
     return render(request, "hesaplar/adres_form.html", {
         "form": form, "adres": adres,
         "ilce_bos": bool(ilce) and not ilce.mahalleler.exists(),
@@ -217,14 +217,15 @@ def adres_sil(request, pk):
 def ilceler(request):
     """Adres formu için: seçilen ilin ilçeleri."""
     il = request.GET.get("il", "")
-    kayitlar = Ilce.objects.filter(il_id=il).values("pk", "ad") if il.isdigit() else []
+    kayitlar = Ilce.objects.filter(il_id=kimlik_oku(il)).values("pk", "ad") if kimlik_oku(il) else []
     return JsonResponse({"secenekler": list(kayitlar)})
 
 
 def mahalleler(request):
     """Adres formu için: seçilen ilçenin mahalleleri."""
     ilce = request.GET.get("ilce", "")
-    kayitlar = Mahalle.objects.filter(ilce_id=ilce).values("pk", "ad") if ilce.isdigit() else []
+    kayitlar = (Mahalle.objects.filter(ilce_id=kimlik_oku(ilce)).values("pk", "ad")
+                if kimlik_oku(ilce) else [])
     return JsonResponse({"secenekler": list(kayitlar)})
 
 

@@ -4,9 +4,23 @@ Bostanhane — küçük yardımcılar
 Bu dosya `core/araclar.py` olarak kaydedilir.
 """
 
+import re
 from decimal import Decimal
 
 from django.utils.text import slugify
+
+
+
+def kimlik_oku(deger):
+    """
+    Adres çubuğundan ya da formdan gelen kayıt numarasını okur; okunamazsa None.
+
+    `str.isdigit()` yetmez: "²" gibi karakterleri de rakam sayar, `int()` onlarda
+    patlar (500). Çok uzun sayı da veritabanında taşar. Yalnız ASCII rakam ve en
+    çok 9 hane kabul edilir (12.12 gece turu).
+    """
+    metin = str(deger if deger is not None else "").strip()
+    return int(metin) if re.fullmatch(r"[0-9]{1,9}", metin) else None
 
 
 # Django'nun slugify'ı Türkçe harfleri tanımaz: "Müftü" → "mft" olur.

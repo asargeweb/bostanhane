@@ -13,6 +13,7 @@ from django import forms
 from django.contrib.auth import authenticate, password_validation
 from django.utils import timezone
 
+from core.araclar import kimlik_oku
 from core.models import Il, Ilce, Mahalle
 
 from . import giris_siniri
@@ -172,7 +173,8 @@ class AdresFormu(forms.ModelForm):
 
     @staticmethod
     def _sec(model, deger):
-        return model.objects.filter(pk=deger).first() if str(deger or "").isdigit() else None
+        no = kimlik_oku(deger)
+        return model.objects.filter(pk=no).first() if no else None
 
     def clean_baslik(self):
         baslik = self.cleaned_data["baslik"].strip()

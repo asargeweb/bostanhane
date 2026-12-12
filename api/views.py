@@ -22,6 +22,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
+from core.araclar import kimlik_oku
 from core.models import Il, Ilce, Mahalle, SatisAyarlari
 from django.contrib.auth.forms import PasswordChangeForm
 
@@ -84,10 +85,10 @@ def miktar_oku(deger):
 
 
 def sayi_oku(deger):
-    try:
-        return int(deger)
-    except (TypeError, ValueError):
+    """Kayıt numarası. Çok uzun sayı veritabanında taşıyordu (500); ortak okuyucu."""
+    if isinstance(deger, bool):
         return None
+    return kimlik_oku(deger)
 
 
 def evet_mi(deger):

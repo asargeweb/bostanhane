@@ -18,7 +18,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from core.araclar import para_yaz
+from core.araclar import kimlik_oku, para_yaz
 from katalog.models import MagazaUrun
 
 from .islemler import OdemeAlinamadi
@@ -117,14 +117,14 @@ def teslimat_sec(request):
     adres = request.POST.get("adres") or ""
     gun = request.POST.get("gun") or ""
     # Eski davranış korunuyor: geçersiz seçim sessizce yok sayılır, ekran yeniden açılır.
-    if adres.isdigit():
+    if kimlik_oku(adres):
         try:
-            teslimat_secimi(sepet, request.user, adres_id=int(adres))
+            teslimat_secimi(sepet, request.user, adres_id=kimlik_oku(adres))
         except ValidationError:
             pass
-    if gun.isdigit():
+    if kimlik_oku(gun):
         try:
-            teslimat_secimi(sepet, request.user, gun_id=int(gun))
+            teslimat_secimi(sepet, request.user, gun_id=kimlik_oku(gun))
         except ValidationError:
             pass
     return redirect("sepet")

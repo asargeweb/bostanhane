@@ -328,6 +328,26 @@ kontrol("panel fiyat/stok okuyucu NaN/Infinity'yi reddeder",
         [_fiyat(d) for d in ("NaN", "Infinity")] == ["red", "red"]
         and [sayi_oku_sessiz(d) for d in ("NaN", "Infinity")] == [None, None])
 
+print("— kayıt numarası: '²' ya da çok uzun sayı 500 vermez")
+from core.araclar import kimlik_oku
+kontrol("kimlik_oku: '²', '١', uzun sayı, boşluklu",
+        [kimlik_oku(d) for d in ("²", "١", "9" * 23, " 42 ", "", None, "4a")] == [None, None, None, 42, None, None, None])
+anonim = Client(raise_request_exception=False)
+kodlar = [anonim.get(y, **H).status_code for y in (
+    "/adres/ilceler/?il=%C2%B2", "/adres/mahalleler/?ilce=%C2%B2",
+    "/adres/ilceler/?il=99999999999999999999999")]
+uc = Client(raise_request_exception=False); uc.force_login(uye)
+kodlar += [uc.post("/sepet/teslimat/", {"adres": "²", "gun": "²"}, **H).status_code,
+           uc.post("/sepet/teslimat/", {"adres": "9" * 23, "gun": "9" * 23}, **H).status_code,
+           uc.post("/hesabim/adresler/yeni/", {"il": "²", "ilce": "²", "mahalle": "²"}, **H).status_code]
+if yon:
+    py = Client(raise_request_exception=False); py.force_login(yon)
+    kodlar.append(py.get("/panel/urunler/?kategori=%C2%B2", **H).status_code)
+api_anonim = APIClient(raise_request_exception=False)
+kodlar += [api_anonim.get(f"/api/v1/cografya/?{q}=99999999999999999999999", **H).status_code for q in ("il", "ilce")]
+kodlar.append(api_anonim.get("/api/v1/hizmet-alani/?mahalle=%C2%B2", **H).status_code)
+kontrol("hiçbiri 500 vermez (herkese açık adres uçları dahil)", 500 not in kodlar, kodlar)
+
 # Deneme veritabanını sonraki denemelere temiz bırak.
 takvim.kurye = None; takvim.save(update_fields=["kurye", "guncellendi"])
 

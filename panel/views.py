@@ -30,7 +30,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from core.araclar import para_yaz
+from core.araclar import kimlik_oku, para_yaz
 from core.management.commands.takvim_tazele import UYARI_ESIGI
 from core.models import TeslimTakvimi
 from hesaplar.erisim import personel_gerekli
@@ -287,8 +287,8 @@ def urunler(request):
                        .distinct().order_by("sira", "ad"))
     if arama:
         sorgu = sorgu.filter(urun__ad__icontains=arama)
-    if kategori.isdigit():
-        sorgu = sorgu.filter(urun__kategori_id=int(kategori))
+    if kimlik_oku(kategori):
+        sorgu = sorgu.filter(urun__kategori_id=kimlik_oku(kategori))
     if durum == "tukendi":
         sorgu = sorgu.filter(durum=MagazaUrun.Durum.TUKENDI)
     sorgu = sorgu.order_by("urun__kategori__sira", "sira", "urun__ad")

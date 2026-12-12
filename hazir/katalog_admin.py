@@ -24,7 +24,7 @@ from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from core.admin_araclar import MagazaKisitliAdmin, YalnizSuperAdmine
-from core.araclar import para_yaz
+from core.araclar import kimlik_oku, para_yaz
 
 from .models import Birim, Kategori, MagazaUrun, StokHareketi, Urun
 
@@ -236,8 +236,8 @@ class UrunAdmin(admin.ModelAdmin):
             return getattr(request.user, "magaza", None)
         secilen = request.GET.get(FiyatMagazasiSuzgeci.parameter_name)
         magazalar = Magaza.objects.filter(aktif=True)
-        if secilen and secilen.isdigit():
-            return magazalar.filter(pk=secilen).first()
+        if kimlik_oku(secilen):
+            return magazalar.filter(pk=kimlik_oku(secilen)).first()
         return magazalar.order_by("pk").first()
 
     def get_list_filter(self, request):
@@ -379,7 +379,7 @@ class UrunAdmin(admin.ModelAdmin):
 
     def fiyat_satiri(self, request, magaza, pk, metin, sayac):
         """Açılan fiyat satırını yazar. Hata varsa mesajı döner."""
-        if not pk.isdigit():
+        if kimlik_oku(pk) is None:
             return None
         # Yalnızca değiştirilen alanlar yazılır; başka biri aynı anda
         # "Mağaza ürünleri"nden değiştirdiyse üzerine basmayalım.
@@ -415,7 +415,7 @@ class UrunAdmin(admin.ModelAdmin):
 
     def stok_satiri(self, request, magaza, pk, metin, sayac):
         """Açılan stok satırını deftere işler. Hata varsa mesajı döner."""
-        if not pk.isdigit() or not metin.strip():
+        if kimlik_oku(pk) is None or not metin.strip():
             return None
         urun = Urun.objects.filter(pk=pk).select_related("birim").first()
         if urun is None:

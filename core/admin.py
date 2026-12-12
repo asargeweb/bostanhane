@@ -338,7 +338,9 @@ class IlgiKaydiAdmin(admin.ModelAdmin):
             raise PermissionDenied
 
         ilce_id = request.GET.get("ilce")
-        ilce = Ilce.objects.filter(pk=ilce_id).first() if str(ilce_id or "").isdigit() else None
+        from core.araclar import kimlik_oku
+        ilce_no = kimlik_oku(ilce_id)
+        ilce = Ilce.objects.filter(pk=ilce_no).first() if ilce_no else None
         try:
             en_az = max(1, int(request.GET.get("en_az", 1)))
         except (TypeError, ValueError):

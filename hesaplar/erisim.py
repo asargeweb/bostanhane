@@ -12,6 +12,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 
+from core.araclar import kimlik_oku
 from core.models import Magaza
 
 
@@ -31,8 +32,8 @@ def personel_gerekli(roller, ekran_adi, yasak_403=False):
             if kullanici.super_admin_mi:
                 magazalar = Magaza.objects.filter(aktif=True).order_by("pk")
                 secilen = request.GET.get("magaza") or request.session.get("personel_magaza")
-                magaza = (magazalar.filter(pk=secilen).first()
-                          if str(secilen or "").isdigit() else None) or magazalar.first()
+                no = kimlik_oku(secilen)
+                magaza = (magazalar.filter(pk=no).first() if no else None) or magazalar.first()
                 if magaza:
                     request.session["personel_magaza"] = magaza.pk
             elif kullanici.rol in roller:
