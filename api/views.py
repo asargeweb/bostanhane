@@ -14,6 +14,7 @@ Cümleler modelden geliyor ("500 g'dan az olamaz" gibi); uygulama olduğu gibi g
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import status
@@ -210,17 +211,30 @@ def ben(request):
 def sifre_degistir(request):
     """
     Web'deki "Şifre değiştir" formunun aynısı (Django'nun şifre kuralları).
-    Token silinmez: üye değiştirdiği telefonda oturumunu kaybetmesin.
+
+    Eski token silinir, yenisi cevapta döner (12.12, SUNUCU onayı): şifre çalındı diye
+    değiştiren üyenin hesabı, başka cihazdaki eski oturumla açık kalmasın. Uygulama yeni
+    token'ı kaydeder, değiştirdiği telefonda oturum sürer. Web'de de Django öteki
+    oturumları aynı anda kapatıyor (update_session_auth_hash).
+    Eski şifre hesap başına 15 dakikada 5 kez denenebilir.
     """
+    if giris_siniri.sifre_denemesi(request.user):
+        return hata(giris_siniri.SIFRE_SINIR_METNI, status.HTTP_429_TOO_MANY_REQUESTS)
     yeni = request.data.get("yeni_sifre", "")
     form = PasswordChangeForm(request.user, data={
         "old_password": request.data.get("eski_sifre", ""),
         "new_password1": yeni, "new_password2": yeni})
-    if not form.is_valid():
+    gecerli = form.is_valid()
+    if "old_password" not in form.errors:
+        giris_siniri.sifre_dogru(request.user)
+    if not gecerli:
         return form_hatasi(form, {"old_password": "eski_sifre", "new_password1": "yeni_sifre",
                                   "new_password2": "yeni_sifre"})
-    form.save()
-    return Response({"mesaj": "Şifreniz değiştirildi."})
+    with transaction.atomic():
+        form.save()
+        Token.objects.filter(user=request.user).delete()
+        token = Token.objects.create(user=request.user)
+    return Response({"mesaj": "Şifreniz değiştirildi.", "token": token.key})
 
 
 @api_view(["POST"])
@@ -231,6 +245,8 @@ def hesap_sil(request):
     """
     kapatildi, mesaj = hesap_kapat(request.user, request.data.get("sifre", ""))
     if not kapatildi:
+        if mesaj == giris_siniri.SIFRE_SINIR_METNI:
+            return hata(mesaj, status.HTTP_429_TOO_MANY_REQUESTS)
         return hata(mesaj)
     return Response({"mesaj": mesaj})
 

@@ -102,7 +102,7 @@ export const api = {
   benGuncelle: (bilgi: { ad_soyad?: string; eposta?: string }) =>
     istek<Uye>('ben/', { yontem: 'PATCH', govde: bilgi }),
   sifreDegistir: (eski_sifre: string, yeni_sifre: string) =>
-    istek<{ mesaj: string }>('sifre/', { yontem: 'POST', govde: { eski_sifre, yeni_sifre } }),
+    istek<{ mesaj: string; token?: string }>('sifre/', { yontem: 'POST', govde: { eski_sifre, yeni_sifre } }),
   adresler: () => istek<{ adresler: Adres[] }>('adresler/'),
   adresEkle: (girdi: AdresGirdisi) => istek<AdresCevabi>('adresler/', { yontem: 'POST', govde: girdi }),
   adresGuncelle: (id: number, girdi: Partial<AdresGirdisi>) =>

@@ -1,10 +1,11 @@
 // Şifre değiştir (POST /sifre/). Kurallar web'dekiyle aynı (Django şifre denetimi, sunucuda);
-// sunucunun cümlesi olduğu gibi gösterilir. Oturum kapanmaz: token sunucuda silinmiyor.
+// sunucunun cümlesi olduğu gibi gösterilir. Sunucu eski token'ı silip yenisini döndürür (öteki
+// cihazlardaki oturumlar kapansın diye); yenisi kasaya yazılır, bu telefonda oturum sürer.
 
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { api, ApiHatasi } from '../api/istemci';
+import { api, ApiHatasi, tokenYaz } from '../api/istemci';
 import { FormKaydirma, Girdi, st as fst, useSiradakiler } from '../bilesenler/form';
 import { Dugme, UstCubuk } from '../bilesenler/ortak';
 import { kose, renk, yazi } from '../tema';
@@ -29,7 +30,9 @@ export default function SifreEkrani() {
     setHata('');
     setAlanHatalari({});
     try {
-      setBitti((await api.sifreDegistir(eski, yeni)).mesaj);
+      const cevap = await api.sifreDegistir(eski, yeni);
+      if (cevap.token) await tokenYaz(cevap.token);
+      setBitti(cevap.mesaj);
     } catch (e) {
       if (e instanceof ApiHatasi) {
         setHata(e.message);

@@ -196,7 +196,13 @@ def iade_et(siparis, tutar, kullanici=None, sebep=""):
 
     Kısmi iade olabilir; birden çok kez çağrılabilir. Toplam iade, çekilen
     tutarı aşamaz — her çağrıda deftere bakılıp kalan hesaplanıyor.
+
+    Sipariş satırı baştan kilitlenir (12.12, SUNUCU onayı): aynı siparişin iki talebine
+    aynı anda iade kararı verilince ikisi de aynı kalanı ve aynı sıra numarasını
+    hesaplıyordu; ikincisi istek anahtarı çakışmasıyla 500 veriyordu. Artık ikinci çağrı
+    birincinin bitmesini bekler, deftere onun iadesiyle birlikte bakar.
     """
+    Siparis.objects.select_for_update().only("pk").get(pk=siparis.pk)
     cekim = _basarili_islem(siparis, OdemeIslemi.Tur.CEKIM)
     if cekim is None:
         raise ValidationError("Bu siparişten para çekilmemiş; iade edilecek tutar yok.")

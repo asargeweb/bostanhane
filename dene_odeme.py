@@ -121,6 +121,22 @@ try:
 except ValidationError as e:
     kontrol("fazla iade reddedildi", "kalandan" in " ".join(e.messages))
 
+print("— iade sipariş satırını kilitleyerek başlar (aynı anda iki iade kararı)")
+# SQLite FOR UPDATE yazmıyor, yarış burada kurulamıyor; kilidin istendiğini doğruluyoruz.
+from unittest import mock
+from django.db.models.query import QuerySet
+kilitlenen = []
+_asil = QuerySet.select_for_update
+def _kaydet(qs, *a, **k):
+    kilitlenen.append(qs.model)
+    return _asil(qs, *a, **k)
+with mock.patch.object(QuerySet, "select_for_update", _kaydet):
+    try:
+        iade_et(siparis, cekim.tutar)   # kalandan fazla: reddedilir, defter değişmez
+    except ValidationError:
+        pass
+kontrol("iade_et sipariş satırını kilitliyor", Siparis in kilitlenen, kilitlenen)
+
 print("— tam iade")
 kalan = cekim.tutar - Decimal("30.00")
 iade2 = iade_et(siparis, kalan, kullanici=uye, sebep="Müşteri memnun kalmadı")

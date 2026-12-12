@@ -272,6 +272,34 @@ def talep_geri_al(request):
         _guvenli(lambda: _azalt(_anahtar("talep_ip", ip)), None)
 
 
+# Girişli üyeye şifresini yeniden sorduğumuz yerler: şifre değiştir ve hesabımı sil (web ve
+# uygulama). Bunlar giriş kapısından geçmez, sınırsızdı: çalınan bir oturum ya da token ile
+# eski şifre tahmin edilip hesap ele geçirilebilirdi (12.12, SUNUCU onayı). Sayaç hesap
+# başına, IP'den bağımsız; giriş sınırıyla aynı mantık: şifreye bakmadan ÖNCE sayılır.
+SIFRE_KONTROL = (5, 15 * 60)             # hesap başına 15 dakikada 5 deneme
+SIFRE_SINIR_METNI = "Çok fazla hatalı şifre denemesi yapıldı. Lütfen 15 dakika sonra tekrar deneyin."
+
+
+def sifre_denemesi(kullanici):
+    """Şifre denetiminden önce çağrılır; sınır aşıldıysa True (şifreye hiç bakılmaz)."""
+    anahtar = _anahtar("sifre_kontrol", kullanici.pk)
+
+    def say():
+        if _artir(anahtar, SIFRE_KONTROL[1]) > SIFRE_KONTROL[0]:
+            _azalt(anahtar)
+            return True
+        return False
+    asildi = _guvenli(say, False)
+    if asildi:
+        log.warning("Şifre doğrulama sınırı aşıldı (kullanıcı %s)", kullanici.pk)
+    return asildi
+
+
+def sifre_dogru(kullanici):
+    """Şifre doğru çıktı: hesabın sayacı sıfırlanır."""
+    _guvenli(lambda: _onbellek().delete(_anahtar("sifre_kontrol", kullanici.pk)), None)
+
+
 class SinirliGirisArkaUcu(ModelBackend):
     """ModelBackend + deneme sınırı. Sınırdaysa şifreye hiç bakılmaz."""
 

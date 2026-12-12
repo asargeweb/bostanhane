@@ -738,8 +738,11 @@ r = bk.patch("/api/v1/ben/", {"ad_soyad": ""}, format="json")
 kontrol("boş ad reddedildi (400)", r.status_code == 400 and "ad_soyad" in r.json()["alanlar"], r.content[:200])
 bu.refresh_from_db()
 kontrol("kampanya izni PATCH'te korunuyor", bu.duyuru_izni == izin_once)
-kontrol("şifre değişti", bk.post("/api/v1/sifre/", {"eski_sifre": SIFRE, "yeni_sifre": "Akis-Yeni-2026"},
-                                 format="json").status_code == 200)
+r = bk.post("/api/v1/sifre/", {"eski_sifre": SIFRE, "yeni_sifre": "Akis-Yeni-2026"}, format="json")
+kontrol("şifre değişti", r.status_code == 200, r.content[:200])
+# Şifre değişince eski token silinir, cevaptaki yenisi kullanılır (uygulama da öyle yapıyor).
+kontrol("şifre değişince eski token geçmez", bk.get("/api/v1/ben/").status_code == 401)
+bk.credentials(HTTP_AUTHORIZATION=f"Token {r.json().get('token')}")
 kontrol("çıkış 204", bk.post("/api/v1/cikis/").status_code == 204)
 r = APIClient().post("/api/v1/giris/", {"telefon": bu.telefon, "sifre": "Akis-Yeni-2026"}, format="json")
 kontrol("yeni şifreyle yeniden giriş", r.status_code == 200 and r.json().get("token"), r.content[:200])

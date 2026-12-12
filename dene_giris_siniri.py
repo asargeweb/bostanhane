@@ -289,6 +289,89 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
     IlgiKaydi.objects.filter(telefon__in=teller).delete()
     caches["giris"].clear()
 
+    print("— girişli üyeye şifre yeniden sorulan yerler: hesap başına 15 dakikada 5 deneme")
+    from rest_framework.authtoken.models import Token
+    YENI = "Yeni-Sifre-2026!x"
+    def tokenli(k):
+        t, _ = Token.objects.get_or_create(user=k)
+        return Client(REMOTE_ADDR=VEKIL, HTTP_X_FORWARDED_FOR=yeni_ip(),
+                      HTTP_AUTHORIZATION=f"Token {t.key}"), t.key
+    def api_sifre(c, eski, yeni=YENI):
+        return c.post("/api/v1/sifre/", {"eski_sifre": eski, "yeni_sifre": yeni},
+                      content_type="application/json", HTTP_HOST="localhost")
+
+    caches["giris"].clear()
+    s1 = deneme_uyesi("5550007741")
+    c, eski_token = tokenli(s1)
+    kodlar = [api_sifre(c, "yanlis-eski").status_code for _ in range(5)]
+    r = api_sifre(c, SIFRE)
+    s1.refresh_from_db()
+    kontrol("API şifre: 5 yanlış eski şifre 400, 6.sı doğru olsa da 429",
+            kodlar == [400] * 5 and r.status_code == 429, (kodlar, r.status_code))
+    kontrol("API şifre: engellenen istekte şifre değişmedi", s1.check_password(SIFRE))
+    kontrol("başka IP'den de engel sürer (sayaç hesap başına)",
+            api_sifre(tokenli(s1)[0], SIFRE).status_code == 429)
+
+    caches["giris"].clear()
+    s2 = deneme_uyesi("5550007742")
+    c, eski_token = tokenli(s2)
+    for _ in range(4): api_sifre(c, "yanlis-eski")
+    r = api_sifre(c, SIFRE, "1")
+    kontrol("doğru eski şifre + geçersiz yeni şifre: 400, alan yeni_sifre", r.status_code == 400
+            and "yeni_sifre" in r.json().get("alanlar", r.json()), r.content[:200])
+    kodlar = [api_sifre(c, "yanlis-eski").status_code for _ in range(5)]
+    kontrol("doğru eski şifre sayacı sıfırlar (sonraki 5 yanlış yine 400)", kodlar == [400] * 5, kodlar)
+
+    caches["giris"].clear()
+    s3 = deneme_uyesi("5550007743")
+    c, eski_token = tokenli(s3)
+    r = api_sifre(c, SIFRE)
+    yeni_token = r.json().get("token") if r.status_code == 200 else None
+    s3.refresh_from_db()
+    kontrol("API şifre değişti, cevapta yeni token var", r.status_code == 200 and yeni_token
+            and yeni_token != eski_token and s3.check_password(YENI), r.content[:200])
+    eski_c = Client(HTTP_AUTHORIZATION=f"Token {eski_token}")
+    yeni_c = Client(HTTP_AUTHORIZATION=f"Token {yeni_token}")
+    kontrol("eski token artık geçmez (401)",
+            eski_c.get("/api/v1/ben/", HTTP_HOST="localhost").status_code == 401)
+    kontrol("yeni token çalışır",
+            yeni_c.get("/api/v1/ben/", HTTP_HOST="localhost").status_code == 200)
+    kontrol("üyenin tek token'ı kaldı", Token.objects.filter(user=s3).count() == 1)
+
+    caches["giris"].clear()
+    s4 = deneme_uyesi("5550007744")
+    c, _t = tokenli(s4)
+    sil = lambda sifre: c.post("/api/v1/hesap-sil/", {"sifre": sifre},
+                               content_type="application/json", HTTP_HOST="localhost")
+    kodlar = [sil("yanlis").status_code for _ in range(5)]
+    r = sil(SIFRE)
+    s4.refresh_from_db()
+    kontrol("API hesap sil: 5 yanlış 400, 6.sı doğru olsa da 429, hesap açık",
+            kodlar == [400] * 5 and r.status_code == 429 and s4.is_active, (kodlar, r.status_code))
+
+    caches["giris"].clear()
+    s5 = deneme_uyesi("5550007745")
+    w = Client(REMOTE_ADDR=VEKIL, HTTP_X_FORWARDED_FOR=yeni_ip()); w.force_login(s5)
+    wsifre = lambda eski: w.post("/hesabim/", {"sifre": "1", "old_password": eski,
+                                                "new_password1": YENI, "new_password2": YENI},
+                                 HTTP_HOST="localhost", follow=True)
+    for _ in range(5): wsifre("yanlis-eski")
+    r = wsifre(SIFRE)
+    s5.refresh_from_db()
+    kontrol("web şifre: 6. denemede sınır mesajı, şifre değişmedi",
+            giris_siniri.SIFRE_SINIR_METNI in r.content.decode() and s5.check_password(SIFRE))
+
+    caches["giris"].clear()
+    s6 = deneme_uyesi("5550007746")
+    w = Client(REMOTE_ADDR=VEKIL, HTTP_X_FORWARDED_FOR=yeni_ip()); w.force_login(s6)
+    for _ in range(5):
+        w.post("/hesap-silme/", {"onay": "1", "sifre": "yanlis"}, HTTP_HOST="localhost")
+    r = w.post("/hesap-silme/", {"onay": "1", "sifre": SIFRE}, HTTP_HOST="localhost")
+    s6.refresh_from_db()
+    kontrol("web hesap silme: 6. denemede sınır mesajı, hesap açık",
+            giris_siniri.SIFRE_SINIR_METNI in r.content.decode() and s6.is_active)
+    caches["giris"].clear()
+
     print("— önbellek tablosu yoksa giriş kapanmaz")
     caches["giris"].clear()
     with override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},

@@ -143,8 +143,12 @@ def hesap_kapat(kullanici, sifre):
 
     if kullanici.rol != Rol.UYE:
         return False, "Personel hesabı buradan kapatılamaz; mağaza yöneticinize başvurun."
+    from . import giris_siniri
+    if giris_siniri.sifre_denemesi(kullanici):
+        return False, giris_siniri.SIFRE_SINIR_METNI
     if not kullanici.check_password(sifre or ""):
         return False, "Şifre hatalı."
+    giris_siniri.sifre_dogru(kullanici)
     acik = (kullanici.siparisler
             .filter(durum__in=[Siparis.Durum.ALINDI, Siparis.Durum.KESILDI,
                                Siparis.Durum.HAZIRLANIYOR, Siparis.Durum.YOLDA])

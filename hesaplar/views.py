@@ -28,6 +28,7 @@ from talep.islemler import talep_ac
 from talep.models import Talep, TalepGorseli, gorsel_yuklenebilir_mi
 from siparis.vitrin_araclari import ziyaretci_sepetini_kat
 
+from . import giris_siniri
 from .islemler import (HESAP_SILME_METNI, ZATEN_GELIYORUZ, adres_kapat, bilgileri_guncelle, hesap_kapat, adres_kaydet, adres_sonuc_metni,
                        adres_varsayilan_yap, mahalle_talebi_kaydet)
 from .forms import (AdresFormu, GirisFormu, HesapFormu, KayitFormu, MahallemeGelinFormu,
@@ -124,6 +125,12 @@ def hesabim(request):
             if kaydedildi:
                 messages.success(request, "Bilgileriniz kaydedildi.")
                 return redirect("hesabim")
+        if "sifre" in request.POST and giris_siniri.sifre_denemesi(request.user):
+            # Form doğrulanmaz: eski şifreye hiç bakılmasın (deneme sınırı).
+            messages.error(request, giris_siniri.SIFRE_SINIR_METNI)
+            return redirect("hesabim")
+        if "sifre" in request.POST and "old_password" not in sifre_formu.errors:
+            giris_siniri.sifre_dogru(request.user)
         if "sifre" in request.POST and sifre_formu.is_valid():
             sifre_formu.save()
             update_session_auth_hash(request, sifre_formu.user)  # oturum kapanmasın
