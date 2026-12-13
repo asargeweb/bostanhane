@@ -1,6 +1,7 @@
 ## ⛔ KESİN KURAL — 13.12.2026 (Ersin) · bütün eski maddelerin önüne geçer
 
 - **Talimatın tek yeri:** Google Drive › `ASARGE-CW-SUNUCU/BULUT-TALIMAT/<proje>/T-YYYYMMDD-HHMM-baslik.md`. Bu depodaki `TALIMAT.md` artık KULLANILMAZ (yalnız geçmiş).
+- **İŞE BAŞLAMA (Ersin, 13.12 22:08):** Yeni bir T- dosyası tek başına iş BAŞLATMAZ. İş yalnız (1) Ersin bu oturuma doğrudan "oku" derse ya da (2) Ersin SUNUCU-7/24'e "hepsine oku de" der ve SUNUCU (7/24 ya da dizüstü) bunu "Ersin'den" diye iletirse başlar. Kendiliğinden Drive taraması yapıp işe girişme.
 - **"oku" denince:** o klasörde karşılığı `R-` olmayan bütün `T-` dosyalarını eskiden yeniye yap. T- dosyasını düzenleme.
 - **Raporun yeri (ikisi birden):** (1) aynı Drive klasörüne YENİ dosya `R-YYYYMMDD-HHMM-baslik.md` (hangi T- olduğunu, ne yapıldığını, commit'leri, Ersin'e soruları yaz); (2) bu depodaki RAPOR dosyasına aynı özet + commit, push.
 - Drive bağlayıcısı yalnız kendi oluşturduğu dosyayı düzenler → hep **yeni dosya** oluştur.
