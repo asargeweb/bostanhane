@@ -1,5 +1,7 @@
 # Bulut RAPOR
 
+T-20261213-2130-kesin-kural-onay: kural anlaşıldı, R- Drive'da.
+
 ## Bulut deneme 12.12
 
 - **Görev:** tam test takımını çalıştır (kod değişmedi, dal açılmadı).
