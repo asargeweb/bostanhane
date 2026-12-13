@@ -70,3 +70,12 @@ Bulut oturumunun kalıcı hafızası yoktur; her oturum sıfırdan başlar. Ersi
 
 ## "oku" = ÖNCE git pull (Ersin, 12.12)
 "oku" ya da "devam et" denince ilk iş `git pull --rebase origin main`. Talimatı SUNUCU köprüsü GitHub'a yazar; çekmeden okursan eski talimatı görürsün. Sonra RAPOR'da karşılığı olmayan maddeleri eskiden yeniye yap; her iş bitince RAPOR + push.
+
+## Bilgisayar kapalıyken talimat: Google Drive "BULUT-TALIMAT" (Ersin, 13.12)
+Cowork telefondan/tabletten çalışırken talimatı GitHub'a değil Google Drive'a yazar.
+- "oku" denince git pull'dan SONRA Google Drive bağlayıcısıyla şu klasöre de bak: **Drive'ım › ASARGE-CW-SUNUCU › BULUT-TALIMAT › bostanhane**.
+- Oradaki `T-YYYYMMDD-HHMM-….md` dosyalarından RAPOR'da adı geçmeyenleri eskiden yeniye yap (TALIMAT.md ile aynı kurallar: §2 işler Ersin onayı).
+- TALIMAT.md'yi düzenleme. RAPOR başlığında Drive dosyasının adını an; GitHub'daki RAPOR'a yaz ve push et.
+- Ayrıca aynı Drive klasörüne **yeni dosya** olarak kısa özet bırak: `R-YYYYMMDD-HHMM-<talimat-adı>.md` (5–10 satır: ne yapıldı, commit, canlı mı, Ersin'e sorular). Var olan dosyayı düzenleme.
+- Gizli bilgi (anahtar, şifre, .env değeri, telefon no) Drive dosyasına yazılmaz.
+- Ayrıntı: Drive › ASARGE-CW-SUNUCU › BULUT-TALIMAT › OKU-BENI.md
