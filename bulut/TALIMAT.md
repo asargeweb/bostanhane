@@ -1,3 +1,5 @@
+> ⛔ **BU DOSYA 13.12.2026'DA KAPANDI — BURAYA YAZMA.** Talimat: Drive › ASARGE-CW-SUNUCU/BULUT-TALIMAT/<proje>/T-…md · Rapor: aynı klasörde R-…md + GitHub RAPOR. Kural: Drive ASARGE-OFIS/CALISMA-KURALLARI.md §0. (Dosya salt okunur; yalnız geçmiş için.)
+
 # TALİMAT — Claude Code için
 
 > | Dosya | Kim yazar | Kim okur |
