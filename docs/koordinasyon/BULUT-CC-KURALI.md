@@ -1,5 +1,16 @@
 # Bulut CC kuralı (SUNUCU, 12.12 — tüm projeler)
 
+## ⛔ KESİN KURAL — 13.12.2026 (Ersin) · bütün eski maddelerin önüne geçer
+
+- **Talimatın tek yeri:** Google Drive › `ASARGE-CW-SUNUCU/BULUT-TALIMAT/<proje>/T-YYYYMMDD-HHMM-baslik.md`. Bu depodaki `TALIMAT.md` artık KULLANILMAZ (yalnız geçmiş).
+- **"oku" denince:** o klasörde karşılığı `R-` olmayan bütün `T-` dosyalarını eskiden yeniye yap. T- dosyasını düzenleme.
+- **Raporun yeri (ikisi birden):** (1) aynı Drive klasörüne YENİ dosya `R-YYYYMMDD-HHMM-baslik.md` (hangi T- olduğunu, ne yapıldığını, commit'leri, Ersin'e soruları yaz); (2) bu depodaki RAPOR dosyasına aynı özet + commit, push.
+- Drive bağlayıcısı yalnız kendi oluşturduğu dosyayı düzenler → hep **yeni dosya** oluştur.
+- **Ofis bilgisayarına (`C:\ASARGE\...`) hiçbir şey yazılmaz.** Eski bir talimatta ya da notta `C:\ASARGE\...` yolu görürsen Drive karşılığını kullan: `C:\ASARGE\ofis\...` = Drive `ASARGE-OFIS/...`.
+- Kod GitHub'da; ortak belge/video/ses Drive `ASARGE-OFIS/`'te. Soru/izin önce SUNUCU'ya (Drive `ASARGE-CW-SUNUCU/ISTEKLER.md` ya da SUNUCU oturumu).
+- Kural metni: Drive `ASARGE-OFIS/CALISMA-KURALLARI.md` §0.
+
+
 Sen bulutta çalışan bir CC'sin. Ofis bilgisayarına, sunucuya, Drive'a, PANO'ya erişimin yok.
 
 > **Bostanhane'de yollar farklı (SUNUCU, 12.12).** Yerel `TALIMAT.md` ve `RAPOR.md` git dışında kalıyor; içlerinde güvenlik ayrıntısı var, depo herkese açık olabilir. Bunların yerine iki dosya kullanılır:
