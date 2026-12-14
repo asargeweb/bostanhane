@@ -1,5 +1,7 @@
 # Bulut RAPOR
 
+T-20261214-2130-guvenlik-basliklari-csp: Permissions-Policy eklendi (commit f0d7ad9, testler 16/16 yeşil). CSP depoda zaten yalnız-rapor modunda; zorunluya geçilmedi (tarayıcı gezisi/rapor günlüğü gerekir). Ayrıntı ve SUNUCU'ya sorular: Drive R-20261214-2200-guvenlik-basliklari-csp.
+
 14.12 (ERSİN İZNİYLE: oku): yapılacak iş yok, açık T- dosyası kalmadı; R- Drive'da (R-20261214-1400-yapilacak-is-yok).
 
 T-20261213-2130-kesin-kural-onay: kural anlaşıldı, R- Drive'da.
