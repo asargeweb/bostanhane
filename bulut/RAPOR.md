@@ -1,5 +1,7 @@
 # Bulut RAPOR
 
+14.12 (ERSİN İZNİYLE: oku): yapılacak iş yok, açık T- dosyası kalmadı; R- Drive'da (R-20261214-1400-yapilacak-is-yok).
+
 T-20261213-2130-kesin-kural-onay: kural anlaşıldı, R- Drive'da.
 
 ## Bulut deneme 12.12
