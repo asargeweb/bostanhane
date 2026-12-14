@@ -88,6 +88,8 @@ with override_settings(ALLOWED_HOSTS=["localhost"]):
     kontrol("CSP yalnız-rapor başlığı var", "default-src 'self'" in csp and "report-uri /csp-rapor/" in csp, csp[:80])
     kontrol("CSP zorunlu değil (hiçbir şey engellenmez)", "Content-Security-Policy" not in r.headers)
     kontrol("CSP Google yazı tiplerine izin verir", "https://fonts.googleapis.com" in csp and "https://fonts.gstatic.com" in csp)
+    pp = r.headers.get("Permissions-Policy", "")
+    kontrol("Permissions-Policy başlığı var", "camera=()" in pp and "geolocation=()" in pp and "payment=()" in pp, pp)
     kontrol("başka sitenin çerçevesine giremez", "frame-ancestors 'none'" in csp)
     rapor = {"csp-report": {"document-uri": "https://www.bostanhane.com/hesabim/?telefon=5321112233",
                             "effective-directive": "script-src-elem",

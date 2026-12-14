@@ -108,6 +108,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
+    "core.guvenlik.IzinPolitikasiMiddleware",
 ]
 
 ROOT_URLCONF = "bostanhane.urls"
