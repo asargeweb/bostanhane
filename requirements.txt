@@ -1,5 +1,5 @@
 # Bostanhane — Python paketleri
-Django>=6.1,<7.0
+Django>=6.1.4,<7.0  # 6.1.2 bilinen güvenlik açıkları, SUNUCU 15.12
 djangorestframework>=3.16
 psycopg[binary]>=3.2
 dj-database-url>=2.3

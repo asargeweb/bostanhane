@@ -45,9 +45,10 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    # Bir yıl (SUNUCU 11.12). Alt alan adları ve "preload" bilerek yok: başka
-    # alt alan adımız https olmadan açılırsa kilitlenmesin.
+    # Bir yıl (SUNUCU 11.12). Alt alan adları Ersin onayıyla açıldı (SUNUCU 15.12);
+    # "preload" bilerek yok: geri alınması çok zor.
     SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     X_FRAME_OPTIONS = "DENY"
 
 # --------------------------------------------------------------------------
