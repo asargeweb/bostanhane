@@ -1,5 +1,7 @@
 # Bulut RAPOR
 
+SUNUCU isteği (constraints.txt Django 6.1.4): yapılamadı — constraints.txt depoda yok (sunucu tarafında olmalı). Soru SUNUCU'ya: Drive R-20261215-1500-constraints-django.
+
 T-20261215-0945-django-guvenlik-guncellemesi: Django >=6.1.4, pip-audit temiz, HSTS alt alan adları açıldı; commit e0a7e51, testler 16/16 yeşil. check --deploy ve sürüm notu: Drive R-20261215-1000-django-guvenlik-guncellemesi. T-20261214-2130 (CSP) zaten cevaplıydı.
 
 T-20261214-2130-guvenlik-basliklari-csp: Permissions-Policy eklendi (commit f0d7ad9, testler 16/16 yeşil). CSP depoda zaten yalnız-rapor modunda; zorunluya geçilmedi (tarayıcı gezisi/rapor günlüğü gerekir). Ayrıntı ve SUNUCU'ya sorular: Drive R-20261214-2200-guvenlik-basliklari-csp.
